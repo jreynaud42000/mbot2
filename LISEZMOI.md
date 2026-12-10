@@ -107,5 +107,9 @@ et 2, bascule). Choisir une dalle puis cliquer une case la pose (elle remplace l
 dalle choisie, un clic droit tourne une dalle posée ; « Gomme » retire ; « Départ ici » prend la position du robot.
 La première ouverture part d'une copie de la piste du concours. « Ma piste » est gardée dans le navigateur et enregistrée
 avec le programme dans le fichier `.py` ; le relief, la bascule et la vue 3D suivent les dalles posées.
+La dalle « Étage 2, ligne droite » est un **pont** évidé : tablier à 12 cm (environ 11 cm de hauteur libre, le mBot2
+mesure environ 9 cm), ligne au sol qui le croise à angle droit. Un robot arrivé par les rampes roule dessus ; un robot
+au sol passe dessous, ses capteurs lisant alors le sol. Vue de dessus : tablier en transparence ; vue 3D : tablier sur
+quatre piliers d'angle.
 L'éditeur ne vérifie pas encore que les lignes de deux dalles voisines se raccordent.
 

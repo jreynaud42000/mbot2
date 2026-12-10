@@ -11,7 +11,7 @@ const bouton = $('btn-vue3d'), canevas3d = $('piste3d'), plat = $('piste'), aide
 const AIDE_PLAT = aide ? aide.textContent : '';
 const AIDE_3D = 'Vue 3D : glissez pour tourner autour de la piste, molette pour zoomer. Pour déplacer le robot ou un obstacle, revenez à la vue de dessus.';
 
-let THREE = null, scene, camera, rendu, solMesh, texture, robot3d, ledsMesh = [], bascules3d = [], obstacles3d;
+let THREE = null, scene, camera, rendu, solMesh, texture, robot3d, ledsMesh = [], bascules3d = [], ponts3d = [], obstacles3d;
 let actif = false, versionVue = -1, pisteVue = null, nbObstacles = -1;
 const cam = { lacet: -0.7, site: 0.85, distance: 230 };
 
@@ -32,7 +32,7 @@ async function initialiser() {
     Object.assign(soleil.shadow.camera, { left: -130, right: 130, top: 110, bottom: -110, near: 10, far: 500 });
     soleil.shadow.mapSize.set(1024, 1024);
     scene.add(soleil);
-    texture = new THREE.CanvasTexture(S().fond);
+    texture = new THREE.CanvasTexture(S().fondSol());   // sol sans les tabliers des ponts
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     obstacles3d = new THREE.Group();
@@ -54,6 +54,33 @@ function construireSol() {
     scene.add(solMesh);
     // Bascules : planche texturee par sa dalle, sur un pied central. Elle penche le long de l'axe u de la dalle
     // (rot = quarts de tour) : selon x pour rot 0 et 2, selon y (Z de Three.js) pour rot 1 et 3.
+    // Ponts : tablier a sa hauteur, texture vue de dessus, sur quatre piliers d'angle (le passage du milieu reste libre).
+    for (const g of ponts3d) scene.remove(g);
+    ponts3d = [];
+    for (const pt of v.ponts()) {
+        const D = v.DALLE, x0 = pt.c * D, y0 = pt.r * D, morceau = document.createElement('canvas');
+        morceau.width = morceau.height = D * v.ECH;
+        morceau.getContext('2d').drawImage(v.fondPont(), x0 * v.ECH, y0 * v.ECH, D * v.ECH, D * v.ECH, 0, 0, D * v.ECH, D * v.ECH);
+        const tex = new THREE.CanvasTexture(morceau);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const bord = new THREE.MeshLambertMaterial({ color: '#c9ced4' });
+        const tablier = new THREE.Mesh(new THREE.BoxGeometry(D, 0.6, D), [bord, bord, new THREE.MeshLambertMaterial({ map: tex }), bord, bord, bord]);
+        tablier.position.y = pt.h - 0.3;
+        tablier.castShadow = tablier.receiveShadow = true;
+        const groupe = new THREE.Group();
+        groupe.add(tablier);
+        const matPilier = new THREE.MeshLambertMaterial({ color: '#8a9199' });
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            const pilier = new THREE.Mesh(new THREE.BoxGeometry(1.2, pt.h - 0.6, 1.2), matPilier);
+            pilier.position.set(dx * (D / 2 - 0.6), (pt.h - 0.6) / 2, dz * (D / 2 - 0.6));
+            pilier.castShadow = true;
+            groupe.add(pilier);
+        }
+        const [X, , Z] = versThree(x0 + D / 2, y0 + D / 2, 0);
+        groupe.position.set(X, 0, Z);
+        scene.add(groupe);
+        ponts3d.push(groupe);
+    }
     for (const g of bascules3d) scene.remove(g);
     bascules3d = [];
     for (const bs of v.bascules()) {
@@ -123,6 +150,7 @@ function creerRobot() {
 function majScene() {
     const v = S();
     if (v.piste() !== pisteVue || v.version() !== versionVue) {
+        texture.image = v.fondSol();
         texture.needsUpdate = true;
         construireSol();   // relief et bascules : la piste a pu changer (choix de piste ou dalles modifiees)
         pisteVue = v.piste(); versionVue = v.version();

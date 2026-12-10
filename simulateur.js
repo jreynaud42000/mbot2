@@ -97,21 +97,38 @@
     // ---------- Etat ----------
     const horloge = { t: 0, attentes: [] };   // temps de simulation (s) et attentes du programme
     const robot = { x: 40, y: 75, a: 0, cibleG: 0, cibleD: 0, rpmG: 0, rpmD: 0, angleG: 0, angleD: 0, cap0: 0 };
-    let piste = 'ovale', obstacles = [], sol = null;   // sol : pixels de la piste (lecture des capteurs)
-    const fond = document.createElement('canvas');
-    fond.width = LARGEUR * ECH; fond.height = HAUTEUR * ECH;
-    fond.getContext('2d', { willReadFrequently: true });   // la piste est relue (getImageData) a chaque changement
+    let piste = 'ovale', obstacles = [], sol = null, solDessous = null;   // pixels lus par les capteurs (sur le tablier / dessous)
+    // Trois dessins du sol : « fond » pour l'affichage (tablier des ponts en transparence), « fondDessus » tel que le voit un
+    // robot sur le tablier, « fondDessous » tel que le voit un robot qui passe sous un pont (sans tablier). Sans pont,
+    // les trois sont identiques et seul « fond » est dessine.
+    const nouveauFond = () => {
+        const cv = document.createElement('canvas');
+        cv.width = LARGEUR * ECH; cv.height = HAUTEUR * ECH;
+        cv.getContext('2d', { willReadFrequently: true });   // la piste est relue (getImageData) a chaque changement
+        return cv;
+    };
+    const fond = nouveauFond(), fondDessus = nouveauFond(), fondDessous = nouveauFond();
+    let modeSol = 'affichage', avecPont = false;
     const canevas = $('piste'), ctx = canevas.getContext('2d');
 
     /** Dessine le sol de la piste et le relit pour les capteurs (sans toucher au robot ni aux obstacles). */
     let versionSol = 0;   // change a chaque redessin du sol : la vue 3D recopie alors la texture
-    function dessinerSol() {
-        const c = fond.getContext('2d');
+    function rendreSol(cv, mode) {
+        const c = cv.getContext('2d');
+        modeSol = mode;
         c.setTransform(1, 0, 0, 1, 0, 0);
-        c.fillStyle = '#ffffff'; c.fillRect(0, 0, fond.width, fond.height);
+        c.fillStyle = '#ffffff'; c.fillRect(0, 0, cv.width, cv.height);
         c.setTransform(ECH, 0, 0, ECH, 0, 0);
         PISTES[piste].dessin(c);
-        sol = c.getImageData(0, 0, fond.width, fond.height).data;
+        modeSol = 'affichage';
+        return c.getImageData(0, 0, cv.width, cv.height).data;
+    }
+    function dessinerSol() {
+        const p = PISTES[piste];
+        avecPont = !!(p.grille && p.grille().some(rangee => rangee.some(cell => cell && DALLES[cell.type] && DALLES[cell.type].pont)));
+        const affichage = rendreSol(fond, 'affichage');
+        if (avecPont) { sol = rendreSol(fondDessus, 'dessus'); solDessous = rendreSol(fondDessous, 'dessous'); }
+        else { sol = affichage; solDessous = affichage; }
         versionSol++;
     }
     function chargerPiste(cle) {
@@ -134,12 +151,14 @@
     const avant = (f, l) => [robot.x + Math.cos(robot.a) * f - Math.sin(robot.a) * l, robot.y + Math.sin(robot.a) * f + Math.cos(robot.a) * l];
     function couleurSolEn(x, y) {   // moyenne 3 × 3 pixels (0 a 255)
         let r = 0, g = 0, b = 0, n = 0;
+        // Robot au sol sous un pont : ses capteurs voient le sol, pas le tablier.
+        const pixels = avecPont && relief.z < 6 && (() => { const l = lieu(x, y); return l && l.d && l.d.pont; })() ? solDessous : sol;
         const cx = Math.round(x * ECH), cy = Math.round(y * ECH);
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
             const px = cx + dx, py = cy + dy;
             if (px < 0 || py < 0 || px >= fond.width || py >= fond.height) { n++; continue; }   // hors piste : noir
             const i = (py * fond.width + px) * 4;
-            r += sol[i]; g += sol[i + 1]; b += sol[i + 2]; n++;
+            r += pixels[i]; g += pixels[i + 1]; b += pixels[i + 2]; n++;
         }
         return [r / n, g / n, b / n];
     }
@@ -237,7 +256,9 @@
         pente2: { nom: 'Pente étage 2 (monte vers la flèche)', fond: GRIS.pente, h: u => 6 + 6 * u / 25, dessin: c => { legende(c, 'pente 2 ▸'); droite(c); } },
         etage1: { nom: 'Étage 1, ligne droite', fond: GRIS.etage1, h: () => 6, dessin: c => { legende(c, 'étage 1'); droite(c); } },
         etage1_virage: { nom: 'Étage 1, virage', fond: GRIS.etage1, h: () => 6, dessin: c => { legende(c, 'étage 1'); virage(c); } },
-        etage2: { nom: 'Étage 2, ligne droite', fond: GRIS.etage2, h: () => 12, dessin: c => { legende(c, 'étage 2'); droite(c); } },
+        // Pont : tablier a 12 cm, evide dessous ; au sol, une ligne le croise a angle droit (passage inferieur).
+        etage2: { nom: 'Étage 2, ligne droite (pont, passage dessous)', fond: GRIS.etage2, pont: true, h: () => 12,
+                  sol: c => trait(c, [12.5, 0], [12.5, 25]), dessin: c => { legende(c, 'étage 2 · pont'); droite(c); } },
         etage2_virage: { nom: 'Étage 2, virage', fond: GRIS.etage2, h: () => 12, dessin: c => { legende(c, 'étage 2'); virage(c); } },
         bascule: { nom: 'Bascule', fond: GRIS.bascule, bascule: true, dessin: c => {
             legende(c, 'bascule'); droite(c);
@@ -245,13 +266,22 @@
         } },
     };
     /** Une dalle dans son repere de 25 x 25 cm, tournee de cell.rot quarts de tour. */
+    // Pont (d.pont) selon modeSol : « dessous » = seulement la ligne au sol ; « dessus » = tablier opaque ;
+    // « affichage » = ligne au sol, puis tablier en transparence avec sa ligne.
     function dessinerDalle(c, cell) {
         const d = DALLES[cell.type];
         if (!d) return;
         c.save();
         c.translate(12.5, 12.5); c.rotate((cell.rot || 0) * Math.PI / 2); c.translate(-12.5, -12.5);
-        if (d.fond) { c.fillStyle = d.fond; c.fillRect(0, 0, DALLE, DALLE); }
         c.strokeStyle = '#111'; c.lineWidth = LARGEUR_LIGNE; c.lineJoin = 'round'; c.lineCap = 'butt';
+        if (d.pont && modeSol !== 'dessus') d.sol(c);
+        if (d.pont && modeSol === 'dessous') { c.restore(); return; }
+        if (d.fond) {
+            c.globalAlpha = d.pont && modeSol === 'affichage' ? 0.6 : 1;
+            c.fillStyle = d.fond; c.fillRect(0, 0, DALLE, DALLE);
+            c.globalAlpha = 1;
+        }
+        c.strokeStyle = '#111'; c.lineWidth = LARGEUR_LIGNE;
         d.dessin(c);
         c.restore();
     }
@@ -303,14 +333,16 @@
         const th = (cell.rot || 0) * Math.PI / 2, dx = x - c * DALLE - 12.5, dy = y - r * DALLE - 12.5;
         return { c, r, cell, d: DALLES[cell.type], u: 12.5 + dx * Math.cos(th) + dy * Math.sin(th), v: 12.5 - dx * Math.sin(th) + dy * Math.cos(th) };
     }
-    /** Hauteur du sol fixe (sans les bascules), en cm. */
+    /** Hauteur du sol fixe, sans les bascules ni le tablier des ponts (sol de la vue 3D), en cm. */
     function hauteurFixe(x, y) {
         const l = lieu(x, y);
-        return l && l.d && l.d.h ? l.d.h(l.u, l.v) : 0;
+        return l && l.d && l.d.h && !l.d.pont ? l.d.h(l.u, l.v) : 0;
     }
-    /** Hauteur du sol, bascules comprises, en cm. */
-    function hauteur(x, y) {
+    /** Hauteur sous le robot, bascules et ponts compris, en cm. Sur un pont, le robot reste a son niveau :
+     *  sur le tablier s'il y arrive d'en haut (zRef au-dessus de 6 cm), au sol dessous sinon. */
+    function hauteur(x, y, zRef = relief.z) {
         const l = lieu(x, y);
+        if (l && l.d && l.d.pont) return zRef > 6 ? l.d.h(l.u, l.v) : 0;
         if (l && l.d && l.d.bascule) {
             const t = basculesEtat[l.c + ',' + l.r] ?? 1;
             return PIVOT_BASCULE + t * PIVOT_BASCULE * (l.u - 12.5) / 12.5;
@@ -487,6 +519,17 @@
             ctx.beginPath(); ctx.arc(QUAD_F, l, 0.55, 0, 2 * Math.PI); ctx.fill();
         }
         ctx.restore();
+        // Robot au sol sous un pont : le tablier passe par-dessus lui, redessine en transparence.
+        if (avecPont && relief.z < 6) {
+            const D = DALLE * ECH;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalAlpha = 0.55;
+            PISTES[piste].grille().forEach((rangee, r) => rangee.forEach((cell, c) => {
+                if (cell && DALLES[cell.type] && DALLES[cell.type].pont) ctx.drawImage(fondDessus, c * D, r * D, D, D, c * D, r * D, D, D);
+            }));
+            ctx.restore();
+        }
     }
     function majMesures() {
         $('m-distance').textContent = mesureUltrasons().toLocaleString('fr-FR') + ' cm';
@@ -994,6 +1037,15 @@
             version: () => versionSol,
             piste: () => piste,
             bascules: listeBascules,
+            fondSol: () => (avecPont ? fondDessous : fond),     // sol vu en 3D : sans les tabliers des ponts
+            fondPont: () => (avecPont ? fondDessus : fond),     // dessus des tabliers
+            ponts() {
+                const p = PISTES[piste], liste = [];
+                if (p && p.grille) p.grille().forEach((rangee, r) => rangee.forEach((cell, c) => {
+                    if (cell && DALLES[cell.type] && DALLES[cell.type].pont) liste.push({ c, r, rot: cell.rot || 0, h: DALLES[cell.type].h() });
+                }));
+                return liste;
+            },
             PIVOT_BASCULE, DALLE,
             hauteurFixe,
             obstacles: () => obstacles,
