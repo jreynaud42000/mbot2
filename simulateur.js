@@ -89,6 +89,11 @@
                 ctx.fillStyle = '#f4f5f7'; ctx.fillRect(50, 25, 25, 25); ctx.fillRect(125, 25, 25, 25);
                 ctx.fillStyle = '#9aa1a8'; ctx.font = '3px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
                 ctx.fillText('rampe', 62.5, 30); ctx.fillText('étage 1', 100, 30); ctx.fillText('rampe', 137.5, 30);
+                // bascule (dalle du bas, axe au milieu) : vue de dessus, sa pente n'apparait que dans la vue 3D
+                ctx.fillStyle = '#f1f3f5'; ctx.fillRect(100, 100, 25, 25);
+                ctx.fillStyle = '#9aa1a8'; ctx.fillText('bascule', 112.5, 104);
+                ctx.strokeStyle = '#c3c8ce'; ctx.lineWidth = 0.4; ctx.setLineDash([1.5, 1.5]);
+                ctx.beginPath(); ctx.moveTo(112.5, 100); ctx.lineTo(112.5, 125); ctx.stroke(); ctx.setLineDash([]);
                 // joints des dalles
                 ctx.strokeStyle = '#dcdfe3'; ctx.lineWidth = 0.25;
                 for (let x = 25; x < LARGEUR; x += 25) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HAUTEUR); ctx.stroke(); }
@@ -138,6 +143,7 @@
     const canevas = $('piste'), ctx = canevas.getContext('2d');
 
     /** Dessine le sol de la piste et le relit pour les capteurs (sans toucher au robot ni aux obstacles). */
+    let versionSol = 0;   // change a chaque redessin du sol : la vue 3D recopie alors la texture
     function dessinerSol() {
         const c = fond.getContext('2d');
         c.setTransform(1, 0, 0, 1, 0, 0);
@@ -145,6 +151,7 @@
         c.setTransform(ECH, 0, 0, ECH, 0, 0);
         PISTES[piste].dessin(c);
         sol = c.getImageData(0, 0, fond.width, fond.height).data;
+        versionSol++;
     }
     function chargerPiste(cle) {
         piste = PISTES[cle] ? cle : 'ovale';
@@ -155,6 +162,7 @@
         try { localStorage.setItem('mbot2_piste', piste); } catch (e) { /* navigation privee */ }
     }
     function replacer() {
+        Object.assign(relief, { bascule: 1, tombe: false, z: 0, tangage: 0 });
         const [x, y, a] = PISTES[piste].depart;
         Object.assign(robot, { x, y, a: a * Math.PI / 180, cibleG: 0, cibleD: 0, rpmG: 0, rpmD: 0 });
     }
@@ -233,6 +241,39 @@
         return pts.some(([x, y]) => x < 0 || y < 0 || x > LARGEUR || y > HAUTEUR ||
             obstacles.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h));
     }
+    // ---------- Relief (piste Puzzle concours) ----------
+    // Hauteurs ESTIMEES (la fiche du pack ne les donne pas) : etage 1 a 6 cm, rampes d'une dalle (25 cm, environ 13°),
+    // bascule de 25 cm qui pivote a 3 cm du sol. A corriger ici apres mesure du vrai pack.
+    const RELIEF = {
+        puzzle: {
+            etage: { x0: 75, x1: 125, y0: 25, y1: 50, h: 6 },
+            rampes: [{ x0: 50, x1: 75, y0: 25, y1: 50, h0: 0, h1: 6 }, { x0: 125, x1: 150, y0: 25, y1: 50, h0: 6, h1: 0 }],
+            bascule: { x0: 100, x1: 125, y0: 100, y1: 125, pivot: 3 },
+        },
+    };
+    const relief = { bascule: 1, tombe: false, z: 0, tangage: 0 };   // bascule : +1 = bord gauche en bas, -1 = bord droit en bas
+    const dans = (z, x, y) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1;
+    /** Hauteur du sol fixe (sans la bascule), en cm. */
+    function hauteurFixe(x, y) {
+        const r = RELIEF[piste];
+        if (!r) return 0;
+        for (const m of r.rampes) if (dans(m, x, y)) return m.h0 + (m.h1 - m.h0) * (x - m.x0) / (m.x1 - m.x0);
+        return dans(r.etage, x, y) ? r.etage.h : 0;
+    }
+    /** Hauteur du sol, bascule comprise, en cm. */
+    function hauteur(x, y) {
+        const r = RELIEF[piste], b = r && r.bascule;
+        if (b && dans(b, x, y)) return b.pivot + relief.bascule * b.pivot * (x - (b.x0 + b.x1) / 2) / ((b.x1 - b.x0) / 2);
+        return hauteurFixe(x, y);
+    }
+    /** Bascule : elle penche du cote ou se trouve le centre du robot (environ 0,4 s pour basculer). */
+    function majBascule(dt) {
+        const b = RELIEF[piste] && RELIEF[piste].bascule;
+        if (!b || !dans(b, robot.x, robot.y)) return;
+        const cible = robot.x > (b.x0 + b.x1) / 2 ? -1 : 1;
+        relief.bascule += Math.max(-dt * 5, Math.min(dt * 5, cible - relief.bascule));
+    }
+
     let bloque = false;
     function avancer(dt) {
         const k = 1 - Math.exp(-dt / TAU_MOTEUR);
@@ -241,10 +282,29 @@
         const ancien = { x: robot.x, y: robot.y, a: robot.a };
         const vG = robot.rpmG / 60 * Math.PI * ROUE_D, vD = robot.rpmD / 60 * Math.PI * ROUE_D;   // cm/s
         robot.a += (vG - vD) / ENTRAXE * dt;   // repere ecran (y vers le bas) : roue gauche plus rapide = virage a droite
-        robot.x += Math.cos(robot.a) * (vG + vD) / 2 * dt;
-        robot.y += Math.sin(robot.a) * (vG + vD) / 2 * dt;
+        // En pente, les moteurs regules perdent un peu de vitesse en montee et en gagnent en descente.
+        const facteurPente = Math.max(0.5, Math.min(1.5, 1 - 0.3 * Math.sin(relief.tangage)));
+        robot.x += Math.cos(robot.a) * (vG + vD) / 2 * dt * facteurPente;
+        robot.y += Math.sin(robot.a) * (vG + vD) / 2 * dt * facteurPente;
         bloque = collision();
+        const zNouveau = hauteur(robot.x, robot.y);
+        if (!bloque && zNouveau - relief.z > 3) bloque = true;   // bord d'un etage pris de cote : infranchissable
         if (bloque) Object.assign(robot, ancien);   // contre un mur : le robot reste en place, ses roues patinent
+        else {
+            if (relief.z - zNouveau > 3 && !relief.tombe) {   // sortie par le bord d'un etage : chute
+                relief.tombe = true;
+                relief.tangage = 0;
+                Object.assign(robot, { cibleG: 0, cibleD: 0, rpmG: 0, rpmD: 0 });
+                console_('Le robot est tombé de l\'étage (chute de ' + Math.round(relief.z - zNouveau) + ' cm). « Replacer » le remet au départ.', 'err');
+            }
+            relief.z = zNouveau;
+        }
+        majBascule(dt);
+        if (!relief.tombe) {   // tangage : difference de hauteur entre l'avant et l'arriere du robot
+            const [xa, ya] = avant(6, 0), [xr, yr] = avant(-6, 0);
+            relief.tangage = Math.atan2(hauteur(xa, ya) - hauteur(xr, yr), 12);
+            relief.z = hauteur(robot.x, robot.y);
+        }
         const dG = robot.rpmG / 60 * 360 * dt, dD = robot.rpmD / 60 * 360 * dt;
         robot.angleG += dG;
         robot.angleD += dD;
@@ -597,7 +657,8 @@
             bouton: (nom) => enfonces.has(nom),
             capteur: (cle) => Number($(curseurs[cle]).value),
             inclinaison(axe) {
-                if (axe !== 'yaw') return 0;   // robot pose a plat
+                if (axe === 'pitch') return Math.round(relief.tangage * 180 / Math.PI);   // nez vers le haut : positif
+                if (axe !== 'yaw') return 0;
                 let cap = (robot.a - robot.cap0) * 180 / Math.PI;
                 cap = ((cap + 180) % 360 + 360) % 360 - 180;
                 return Math.round(cap);
@@ -705,6 +766,7 @@
         const [x, y] = versCm(e);
         prise.cible.x = Math.max(0, Math.min(LARGEUR - (prise.cible.w || 0), x + prise.dx));
         prise.cible.y = Math.max(0, Math.min(HAUTEUR - (prise.cible.h || 0), y + prise.dy));
+        if (prise.cible === robot) Object.assign(relief, { z: hauteur(robot.x, robot.y), tombe: false });   // pose a la main : a la hauteur du sol
     });
     const lacher = () => { prise = null; canevas.classList.remove('glisse'); };
     canevas.addEventListener('pointerup', lacher);
@@ -758,6 +820,18 @@
         // pour les tests (console du navigateur) : etat du robot et des capteurs
         etat: () => ({ x: robot.x, y: robot.y, angle: robot.a * 180 / Math.PI, rpmG: robot.rpmG, rpmD: robot.rpmD,
                        distance: mesureUltrasons(), ligne: Object.keys(QUAD_L).map(voitLigne), ecart: ecartLigne(), leds: ledsRobot.map(l => l.slice()) }),
-        placer: (x, y, a) => Object.assign(robot, { x, y, a: a * Math.PI / 180 }),
+        placer: (x, y, a) => { Object.assign(robot, { x, y, a: a * Math.PI / 180 }); Object.assign(relief, { z: hauteur(x, y), tombe: false }); },
+        // Pour la vue 3D (vue3d.js) : sol dessine, relief et etat du robot, en cm (x vers la droite, y vers le bas, z vers le haut).
+        vue3d: {
+            fond, LARGEUR, HAUTEUR, ECH, CORPS, ROUE_D, photo, PHOTO,
+            version: () => versionSol,
+            piste: () => piste,
+            relief: () => RELIEF[piste] || null,
+            hauteurFixe,
+            obstacles: () => obstacles,
+            leds: () => ledsRobot,
+            echelle: () => ECHELLE_ROBOT,
+            robot: () => ({ x: robot.x, y: robot.y, a: robot.a, z: relief.z, tangage: relief.tangage, tombe: relief.tombe, bascule: relief.bascule }),
+        },
     };
 })();

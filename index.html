@@ -313,7 +313,11 @@
     .ligne-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 6px; }
     .ligne-outils select { font-size: 12px; padding: 3px 4px; background: var(--fond-saisie); color: var(--texte-saisie); border: 1px solid var(--bordure-chrome); border-radius: 4px; }
     #piste { width: 100%; display: block; border-radius: 4px; cursor: grab; touch-action: none; background: #fff; }
-    #piste.glisse { cursor: grabbing; }
+    #piste.glisse, #piste3d.glisse { cursor: grabbing; }
+    /* Vue 3D (vue3d.js) : a la place de la vue de dessus, meme format 4:3 */
+    #piste3d { width: 100%; aspect-ratio: 4 / 3; display: block; border-radius: 4px; cursor: grab; touch-action: none; background: #dfe3e8; }
+    #piste[hidden], #piste3d[hidden] { display: none; }
+    #btn-vue3d.actif { border-color: var(--accent); }
     .aide-piste { font-size: 11px; color: var(--ec-doux); margin-top: 4px; }
     #mesures { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 4px; margin-top: 6px; font-size: 11.5px; }
     #mesures div { background: var(--fond-saisie); border: 1px solid var(--bordure-chrome); border-radius: 4px; padding: 3px 5px; }
@@ -583,10 +587,12 @@
             <b>Piste</b>
             <select id="choix-piste" aria-label="Piste du simulateur"></select>
             <button class="petit-btn" id="btn-replacer" title="Ramener le robot au départ">Replacer</button>
+            <button class="petit-btn" id="btn-vue3d" title="Voir la piste et le robot en 3D (étages, rampes, bascule)">Vue 3D</button>
             <button class="petit-btn" id="btn-obstacle" title="Ajouter un obstacle au centre de la piste">+ Obstacle</button>
             <label title="Dessiner le faisceau des ultrasons et les capteurs de ligne"><input type="checkbox" id="voir-capteurs" checked> capteurs</label>
           </div>
           <canvas id="piste" width="800" height="600" aria-label="Piste du simulateur, vue de dessus"></canvas>
+          <canvas id="piste3d" hidden aria-label="Piste du simulateur en 3D"></canvas>
           <div class="aide-piste">Glissez le robot ou un obstacle pour le déplacer ; molette sur le robot pour le faire pivoter ; double-clic sur un obstacle pour le retirer.</div>
           <!-- Memes reglages que le simulateur micro:bit (simulateur.js) -->
           <div id="reglages-piste">
@@ -704,6 +710,7 @@
   <script src="app.js"></script>
   <!-- Modules : chacun garde ses noms pour lui (ils declarent tous deux « $ »), executes apres les scripts ci-dessus. -->
   <script type="module" src="bandeau.js"></script>
+  <script type="module" src="vue3d.js"></script>
   <script type="module" src="tuto.js"></script>
 </body>
 </html>

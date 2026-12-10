@@ -33,6 +33,8 @@ saisons, blocs de la couleur de la puce de leur catégorie, titres de groupe ave
 | `logo_ts_clair.png` | logo Technologie Services à texte blanc pour le bandeau bleu nuit (le contraste élevé garde `logo_ts.png` sur pastille blanche) |
 | `images/mbot2_dessus.png` | photo du mBot2 vu de dessus (fond transparent), dessinée par le simulateur à l'échelle des roues |
 | `exemples_aide.js` | un programme d'exemple par bloc, montré dans « Aide sur ce bloc » avec le bouton « Insérer l'exemple » |
+| `vue3d.js` | vue 3D de la piste et du robot (bouton « Vue 3D ») : relief de la piste Puzzle concours, bascule, ombres ; Three.js chargé au premier clic |
+| `lib/three/` | Three.js 0.160.0 (`three.module.min.js`, licence MIT dans `lib/three/LICENSE`), embarqué pour fonctionner hors ligne |
 | `televersement.js` | envoi du programme dans le CyberPi par USB (protocole F3…F4 de mBlock) et console du robot |
 | `bandeau.js` | thème, contraste, saisons et décors, puces, recherche de blocs (repris de `easybloc_ts_mode_classe`) |
 | `tuto.js` | visite guidée (moteur repris de `easybloc_ts_mode_classe`, étapes mBot2) |
@@ -88,3 +90,11 @@ Vérifié **sans robot** : trames, découpage, somme XOR, et un envoi complet co
 - `mbot2Test.chargerExemple('ligne'); mbot2Test.genererPython()` : code Python d'un exemple.
 - `Simulateur.etat()` : position, vitesses, capteurs du robot simulé.
 - `TeleversementTest.trame(TeleversementTest.corpsPing())` → `F3 F6 03 00 0D 00 00 0D F4`.
+
+## Relief (piste « Puzzle concours »)
+
+Hauteurs **estimées**, la fiche du pack réf. 277697 ne les donnant pas : étage 1 à 6 cm, rampes d'une dalle (25 cm,
+environ 13°), bascule de 25 cm pivotant à 3 cm du sol. À corriger après mesure dans `RELIEF` en tête de la partie
+« Relief » de `simulateur.js`. Le robot ralentit un peu en montée, le bloc « angle de tangage » lit la pente, la bascule
+penche du côté du centre du robot, et un robot qui quitte l'étage par le côté tombe (message dans la console).
+L'étage 2 n'est pas encore sur la piste.
