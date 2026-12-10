@@ -318,11 +318,18 @@
         return hauteurFixe(x, y);
     }
     /** Bascule : elle penche du cote ou se trouve le centre du robot (environ 0,4 s pour basculer). */
+    // Une fois le robot passe, elle revient a sa position de depart (cote d'entree u = 0 en bas) en environ 1 s.
     function majBascule(dt) {
         const l = lieu(robot.x, robot.y);
-        if (!l || !l.d || !l.d.bascule) return;
-        const cle = l.c + ',' + l.r, t = basculesEtat[cle] ?? 1, cible = l.u > 12.5 ? -1 : 1;
-        basculesEtat[cle] = t + Math.max(-dt * 5, Math.min(dt * 5, cible - t));
+        const ici = l && l.d && l.d.bascule ? l.c + ',' + l.r : null;
+        for (const cle of Object.keys(basculesEtat)) {
+            if (cle === ici) continue;
+            const t = basculesEtat[cle] + Math.min(dt * 2, 1 - basculesEtat[cle]);
+            if (t >= 1) delete basculesEtat[cle]; else basculesEtat[cle] = t;
+        }
+        if (!ici) return;
+        const t = basculesEtat[ici] ?? 1, cible = l.u > 12.5 ? -1 : 1;
+        basculesEtat[ici] = t + Math.max(-dt * 5, Math.min(dt * 5, cible - t));
     }
     /** Bascules de la piste, pour la vue 3D. */
     function listeBascules() {
