@@ -78,6 +78,45 @@
             obstacles: [{ x: 70, y: 62, w: 20, h: 26 }, { x: 120, y: 18, w: 18, h: 30 }, { x: 125, y: 100, w: 30, h: 18 }, { x: 165, y: 60, w: 16, h: 16 }],
             dessin: quadrillage,
         },
+        // Piste faite de dalles de 25 cm, comme le « Pack puzzle concours robotique » (Technologie Services, réf. 277697) :
+        // 8 x 6 dalles, boucle avec zigzag, ligne discontinue, croisement en T (marque verte = tourner de ce cote),
+        // bosse, croisement en X et arrivee rouge. Simulation a plat : l'etage et ses rampes sont des zones grises.
+        puzzle: {
+            nom: 'Puzzle concours (dalles 25 cm)', depart: [55, 112.5, 0], obstacles: [],
+            dessin(ctx) {
+                // etage 1 et rampes : zones grises claires (sans hauteur), lues comme du fond par les capteurs
+                ctx.fillStyle = '#eceef1'; ctx.fillRect(75, 25, 50, 25);
+                ctx.fillStyle = '#f4f5f7'; ctx.fillRect(50, 25, 25, 25); ctx.fillRect(125, 25, 25, 25);
+                ctx.fillStyle = '#9aa1a8'; ctx.font = '3px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText('rampe', 62.5, 30); ctx.fillText('étage 1', 100, 30); ctx.fillText('rampe', 137.5, 30);
+                // joints des dalles
+                ctx.strokeStyle = '#dcdfe3'; ctx.lineWidth = 0.25;
+                for (let x = 25; x < LARGEUR; x += 25) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HAUTEUR); ctx.stroke(); }
+                for (let y = 25; y < HAUTEUR; y += 25) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LARGEUR, y); ctx.stroke(); }
+                ctx.strokeStyle = '#111'; ctx.lineWidth = LARGEUR_LIGNE; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+                const trait = (...pts) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts.slice(1)) ctx.lineTo(x, y); ctx.stroke(); };
+                // bas (sens du parcours : vers la droite) : ligne, zigzag, ligne, ligne discontinue
+                trait([50, 112.5], [75, 112.5], [81, 106], [87.5, 119], [94, 106], [100, 112.5], [125, 112.5]);
+                trait([125, 112.5], [131, 112.5]); trait([137, 112.5], [143, 112.5]); trait([149, 112.5], [150, 112.5]);
+                // coins arrondis et cote droit : croisement en T (branche vers la droite) puis bosse
+                ctx.beginPath(); ctx.arc(150, 100, 12.5, Math.PI / 2, 0, true); ctx.stroke();
+                trait([162.5, 100], [162.5, 70]);
+                ctx.beginPath(); ctx.arc(162.5, 62.5, 7.5, Math.PI / 2, -Math.PI / 2, true); ctx.stroke();
+                trait([162.5, 55], [162.5, 50]);
+                trait([162.5, 87.5], [187.5, 87.5], [187.5, 81]);
+                // haut : traverse l'etage
+                ctx.beginPath(); ctx.arc(150, 50, 12.5, 0, -Math.PI / 2, true); ctx.stroke();
+                trait([150, 37.5], [50, 37.5]);
+                ctx.beginPath(); ctx.arc(50, 50, 12.5, -Math.PI / 2, Math.PI, true); ctx.stroke();
+                // cote gauche : croisement en X, puis coin vers le depart
+                trait([37.5, 50], [37.5, 100]);
+                trait([12.5, 62.5], [62.5, 62.5]);
+                ctx.beginPath(); ctx.arc(50, 100, 12.5, Math.PI, Math.PI / 2, true); ctx.stroke();
+                // marque verte avant le T (a droite dans le sens du parcours) et ligne d'arrivee rouge
+                ctx.fillStyle = '#2f9e44'; ctx.fillRect(165, 92, 3, 3);
+                ctx.strokeStyle = '#e03131'; ctx.lineWidth = 2; trait([28, 87.5], [47, 87.5]);
+            },
+        },
         couleurs: {
             nom: 'Zones de couleur', depart: [20, 75, 0], obstacles: [],
             dessin(ctx) {
