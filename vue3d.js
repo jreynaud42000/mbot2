@@ -11,7 +11,7 @@ const bouton = $('btn-vue3d'), canevas3d = $('piste3d'), plat = $('piste'), aide
 const AIDE_PLAT = aide ? aide.textContent : '';
 const AIDE_3D = 'Vue 3D : glissez pour tourner autour de la piste, molette pour zoomer. Pour déplacer le robot ou un obstacle, revenez à la vue de dessus.';
 
-let THREE = null, scene, camera, rendu, solMesh, texture, robot3d, ledsMesh = [], bascule3d = null, obstacles3d;
+let THREE = null, scene, camera, rendu, solMesh, texture, robot3d, ledsMesh = [], bascules3d = [], obstacles3d;
 let actif = false, versionVue = -1, pisteVue = null, nbObstacles = -1;
 const cam = { lacet: -0.7, site: 0.85, distance: 230 };
 
@@ -52,27 +52,29 @@ function construireSol() {
     solMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texture }));
     solMesh.receiveShadow = true;
     scene.add(solMesh);
-    // Bascule : planche texturee par sa dalle, sur un pied central
-    if (bascule3d) { scene.remove(bascule3d); bascule3d = null; }
-    const r = v.relief(), b = r && r.bascule;
-    if (b) {
-        const L = b.x1 - b.x0, l = b.y1 - b.y0, morceau = document.createElement('canvas');
-        morceau.width = L * v.ECH; morceau.height = l * v.ECH;
-        morceau.getContext('2d').drawImage(v.fond, b.x0 * v.ECH, b.y0 * v.ECH, L * v.ECH, l * v.ECH, 0, 0, L * v.ECH, l * v.ECH);
+    // Bascules : planche texturee par sa dalle, sur un pied central. Elle penche le long de l'axe u de la dalle
+    // (rot = quarts de tour) : selon x pour rot 0 et 2, selon y (Z de Three.js) pour rot 1 et 3.
+    for (const g of bascules3d) scene.remove(g);
+    bascules3d = [];
+    for (const bs of v.bascules()) {
+        const D = v.DALLE, x0 = bs.c * D, y0 = bs.r * D, morceau = document.createElement('canvas');
+        morceau.width = morceau.height = D * v.ECH;
+        morceau.getContext('2d').drawImage(v.fond, x0 * v.ECH, y0 * v.ECH, D * v.ECH, D * v.ECH, 0, 0, D * v.ECH, D * v.ECH);
         const tex = new THREE.CanvasTexture(morceau);
         tex.colorSpace = THREE.SRGBColorSpace;
         const bord = new THREE.MeshLambertMaterial({ color: '#d7dbe0' });
-        const planche = new THREE.Mesh(new THREE.BoxGeometry(L, 0.6, l), [bord, bord, new THREE.MeshLambertMaterial({ map: tex }), bord, bord, bord]);
+        const planche = new THREE.Mesh(new THREE.BoxGeometry(D, 0.6, D), [bord, bord, new THREE.MeshLambertMaterial({ map: tex }), bord, bord, bord]);
         planche.castShadow = planche.receiveShadow = true;
-        bascule3d = new THREE.Group();
-        const [X, , Z] = versThree((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0);
-        bascule3d.position.set(X, 0, Z);
-        planche.position.y = b.pivot;
-        const pied = new THREE.Mesh(new THREE.BoxGeometry(1.2, b.pivot, l * 0.9), new THREE.MeshLambertMaterial({ color: '#8a9199' }));
-        pied.position.y = b.pivot / 2;
-        bascule3d.add(planche, pied);
-        bascule3d.userData = { planche, b };
-        scene.add(bascule3d);
+        planche.position.y = v.PIVOT_BASCULE;
+        const pied = new THREE.Mesh(new THREE.BoxGeometry(bs.rot % 2 ? D * 0.9 : 1.2, v.PIVOT_BASCULE, bs.rot % 2 ? 1.2 : D * 0.9), new THREE.MeshLambertMaterial({ color: '#8a9199' }));
+        pied.position.y = v.PIVOT_BASCULE / 2;
+        const groupe = new THREE.Group();
+        const [X, , Z] = versThree(x0 + D / 2, y0 + D / 2, 0);
+        groupe.position.set(X, 0, Z);
+        groupe.add(planche, pied);
+        groupe.userData = { planche, cle: bs.c + ',' + bs.r, rot: bs.rot };
+        scene.add(groupe);
+        bascules3d.push(groupe);
     }
 }
 
@@ -122,7 +124,7 @@ function majScene() {
     const v = S();
     if (v.piste() !== pisteVue || v.version() !== versionVue) {
         texture.needsUpdate = true;
-        if (v.piste() !== pisteVue || !solMesh) construireSol();
+        construireSol();   // relief et bascules : la piste a pu changer (choix de piste ou dalles modifiees)
         pisteVue = v.piste(); versionVue = v.version();
     }
     // obstacles : boites de carton de 15 cm de haut
@@ -148,10 +150,13 @@ function majScene() {
         const allumee = rr || g || b;
         ledsMesh[i].material.color.setRGB(allumee ? rr / 255 : 0.2, allumee ? g / 255 : 0.22, allumee ? b / 255 : 0.25);
     });
-    // bascule
-    if (bascule3d) {
-        const { planche, b } = bascule3d.userData;
-        planche.rotation.z = Math.atan(r.bascule * b.pivot / ((b.x1 - b.x0) / 2));
+    // bascules : pente t * PIVOT / (D / 2) le long de l'axe u de la dalle
+    const etats = Object.fromEntries(v.bascules().map(bs => [bs.c + ',' + bs.r, bs.t]));
+    for (const g of bascules3d) {
+        const { planche, cle, rot } = g.userData, angle = Math.atan((etats[cle] ?? 1) * v.PIVOT_BASCULE / (v.DALLE / 2));
+        planche.rotation.set(0, 0, 0);
+        if (rot === 0) planche.rotation.z = angle; else if (rot === 2) planche.rotation.z = -angle;
+        else if (rot === 1) planche.rotation.x = -angle; else planche.rotation.x = angle;
     }
     // camera en orbite autour du centre de la piste
     const d = cam.distance;

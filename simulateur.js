@@ -78,52 +78,11 @@
             obstacles: [{ x: 70, y: 62, w: 20, h: 26 }, { x: 120, y: 18, w: 18, h: 30 }, { x: 125, y: 100, w: 30, h: 18 }, { x: 165, y: 60, w: 16, h: 16 }],
             dessin: quadrillage,
         },
-        // Piste faite de dalles de 25 cm, comme le « Pack puzzle concours robotique » (Technologie Services, réf. 277697) :
-        // 8 x 6 dalles, boucle avec zigzag, bascule, ligne discontinue, croisement en T (marque verte = tourner de ce cote),
-        // montee a l'etage 1 puis a l'etage 2 et descente, croisement en X et arrivee rouge. Vue de dessus : etages et
-        // rampes en zones grises ; leur relief est calcule (RELIEF plus bas) et visible dans la vue 3D.
-        puzzle: {
-            nom: 'Puzzle concours (dalles 25 cm)', depart: [55, 112.5, 0], obstacles: [],
-            dessin(ctx) {
-                // etages et rampes : zones grises claires, lues comme du fond par les capteurs
-                ctx.fillStyle = '#eceef1'; ctx.fillRect(150, 25, 25, 25);                                  // etage 1 (virage)
-                ctx.fillStyle = '#e2e5e9'; ctx.fillRect(100, 25, 25, 25);                                  // etage 2
-                ctx.fillStyle = '#f4f5f7'; ctx.fillRect(150, 50, 25, 25); ctx.fillRect(125, 25, 25, 25);   // rampes
-                ctx.fillRect(75, 25, 25, 25); ctx.fillRect(50, 25, 25, 25);
-                ctx.fillStyle = '#9aa1a8'; ctx.font = '3px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText('étage 1', 162.5, 30); ctx.fillText('étage 2', 112.5, 30); ctx.fillText('rampe', 170, 74);
-                ctx.fillText('rampe', 137.5, 30); ctx.fillText('rampe', 87.5, 30); ctx.fillText('rampe', 62.5, 30);
-                // bascule (dalle du bas, axe au milieu) : vue de dessus, sa pente n'apparait que dans la vue 3D
-                ctx.fillStyle = '#f1f3f5'; ctx.fillRect(100, 100, 25, 25);
-                ctx.fillStyle = '#9aa1a8'; ctx.fillText('bascule', 112.5, 104);
-                ctx.strokeStyle = '#c3c8ce'; ctx.lineWidth = 0.4; ctx.setLineDash([1.5, 1.5]);
-                ctx.beginPath(); ctx.moveTo(112.5, 100); ctx.lineTo(112.5, 125); ctx.stroke(); ctx.setLineDash([]);
-                // joints des dalles
-                ctx.strokeStyle = '#dcdfe3'; ctx.lineWidth = 0.25;
-                for (let x = 25; x < LARGEUR; x += 25) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HAUTEUR); ctx.stroke(); }
-                for (let y = 25; y < HAUTEUR; y += 25) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LARGEUR, y); ctx.stroke(); }
-                ctx.strokeStyle = '#111'; ctx.lineWidth = LARGEUR_LIGNE; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
-                const trait = (...pts) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts.slice(1)) ctx.lineTo(x, y); ctx.stroke(); };
-                // bas (sens du parcours : vers la droite) : ligne, zigzag, ligne, ligne discontinue
-                trait([50, 112.5], [75, 112.5], [81, 106], [87.5, 119], [94, 106], [100, 112.5], [125, 112.5]);
-                trait([125, 112.5], [131, 112.5]); trait([137, 112.5], [143, 112.5]); trait([149, 112.5], [150, 112.5]);
-                // coins arrondis et cote droit : croisement en T (branche vers la droite) puis rampe vers l'etage 1
-                ctx.beginPath(); ctx.arc(150, 100, 12.5, Math.PI / 2, 0, true); ctx.stroke();
-                trait([162.5, 100], [162.5, 50]);
-                trait([162.5, 87.5], [187.5, 87.5], [187.5, 81]);
-                // haut : etage 1 (virage), rampe, etage 2, rampe, rampe, retour au sol
-                ctx.beginPath(); ctx.arc(150, 50, 12.5, 0, -Math.PI / 2, true); ctx.stroke();
-                trait([150, 37.5], [50, 37.5]);
-                ctx.beginPath(); ctx.arc(50, 50, 12.5, -Math.PI / 2, Math.PI, true); ctx.stroke();
-                // cote gauche : croisement en X, puis coin vers le depart
-                trait([37.5, 50], [37.5, 100]);
-                trait([12.5, 62.5], [62.5, 62.5]);
-                ctx.beginPath(); ctx.arc(50, 100, 12.5, Math.PI, Math.PI / 2, true); ctx.stroke();
-                // marque verte avant le T (a droite dans le sens du parcours) et ligne d'arrivee rouge
-                ctx.fillStyle = '#2f9e44'; ctx.fillRect(165, 92, 3, 3);
-                ctx.strokeStyle = '#e03131'; ctx.lineWidth = 2; trait([28, 87.5], [47, 87.5]);
-            },
-        },
+        // Pistes en dalles de 25 cm (DALLES plus bas) : la piste du concours, et « Ma piste », modifiable avec l'editeur.
+        puzzle: { nom: 'Puzzle concours (dalles 25 cm)', depart: [55, 112.5, 0], obstacles: [], grille: () => GRILLE_CONCOURS,
+                  dessin: c => dessinerGrille(c, GRILLE_CONCOURS) },
+        perso: { nom: 'Ma piste (dalles)', get depart() { return perso.depart; }, obstacles: [], grille: () => perso.grille,
+                 dessin: c => dessinerGrille(c, perso.grille) },
         couleurs: {
             nom: 'Zones de couleur', depart: [20, 75, 0], obstacles: [],
             dessin(ctx) {
@@ -164,9 +123,11 @@
         try { localStorage.setItem('mbot2_piste', piste); } catch (e) { /* navigation privee */ }
     }
     function replacer() {
-        Object.assign(relief, { bascule: 1, tombe: false, z: 0, tangage: 0 });
+        Object.assign(relief, { tombe: false, z: 0, tangage: 0 });
+        basculesEtat = {};
         const [x, y, a] = PISTES[piste].depart;
         Object.assign(robot, { x, y, a: a * Math.PI / 180, cibleG: 0, cibleD: 0, rpmG: 0, rpmD: 0 });
+        relief.z = hauteur(x, y);
     }
 
     // ---------- Capteurs ----------
@@ -243,48 +204,133 @@
         return pts.some(([x, y]) => x < 0 || y < 0 || x > LARGEUR || y > HAUTEUR ||
             obstacles.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h));
     }
-    // ---------- Relief (piste Puzzle concours) ----------
-    // Hauteurs ESTIMEES (la fiche du pack ne les donne pas) : etage 1 a 6 cm, etage 2 a 12 cm, rampes d'une dalle
-    // (25 cm, 6 cm de denivele, environ 13°), bascule de 25 cm qui pivote a 3 cm du sol. A corriger ici apres mesure.
-    // Parcours : cote droit sol -> etage 1 (virage), haut etage 1 -> etage 2 -> etage 1 -> sol.
-    // Rampe : h0 au debut (x0, ou y0 si axe 'y'), h1 a la fin (x1 ou y1).
-    const RELIEF = {
-        puzzle: {
-            etages: [{ x0: 150, x1: 175, y0: 25, y1: 50, h: 6 }, { x0: 100, x1: 125, y0: 25, y1: 50, h: 12 }],
-            rampes: [
-                { x0: 150, x1: 175, y0: 50, y1: 75, axe: 'y', h0: 6, h1: 0 },   // pente etage 1, cote droit
-                { x0: 125, x1: 150, y0: 25, y1: 50, h0: 12, h1: 6 },            // pente etage 2 (montee)
-                { x0: 75, x1: 100, y0: 25, y1: 50, h0: 6, h1: 12 },             // pente etage 2 (descente)
-                { x0: 50, x1: 75, y0: 25, y1: 50, h0: 0, h1: 6 },               // pente etage 1 (descente)
-            ],
-            bascule: { x0: 100, x1: 125, y0: 100, y1: 125, pivot: 3 },
-        },
+    // ---------- Dalles de 25 cm (pistes « Puzzle concours » et « Ma piste ») ----------
+    // Comme le « Pack puzzle concours robotique » (Technologie Services, ref. 277697). Chaque dalle est dessinee dans son
+    // repere (u vers la droite, v vers le bas, de 0 a 25 cm), la ligne entrant au milieu du bord gauche, puis tournee de
+    // rot quarts de tour dans le sens des aiguilles d'une montre. Les pentes montent vers u = 25 (fleche de la legende).
+    // Hauteurs ESTIMEES (la fiche du pack ne les donne pas) : etage 1 a 6 cm, etage 2 a 12 cm, pentes d'une dalle
+    // (6 cm de denivele, environ 13°), bascule pivotant a 3 cm du sol. A corriger ici apres mesure du vrai pack.
+    const DALLE = 25, COLONNES = LARGEUR / DALLE, RANGEES = HAUTEUR / DALLE, PIVOT_BASCULE = 3;
+    const GRIS = { pente: '#f4f5f7', etage1: '#eceef1', etage2: '#e2e5e9', bascule: '#f1f3f5' };
+    const trait = (c, ...pts) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts.slice(1)) c.lineTo(x, y); c.stroke(); };
+    const droite = c => trait(c, [0, 12.5], [25, 12.5]);
+    const virage = c => { c.beginPath(); c.arc(0, 25, 12.5, -Math.PI / 2, 0); c.stroke(); };
+    const brancheT = c => { droite(c); trait(c, [12.5, 12.5], [12.5, 25]); };
+    const brancheX = c => { droite(c); trait(c, [12.5, 0], [12.5, 25]); };
+    const vert = (c, x, y) => { c.fillStyle = '#2f9e44'; c.fillRect(x, y, 3, 3); };
+    const legende = (c, t) => { c.fillStyle = '#9aa1a8'; c.font = '3px "Segoe UI", Arial, sans-serif'; c.textAlign = 'center'; c.fillText(t, 12.5, 5); };
+    const DALLES = {
+        droite: { nom: 'Ligne droite', dessin: droite },
+        virage: { nom: 'Virage courbe', dessin: virage },
+        virage_angle: { nom: 'Virage en angle', dessin: c => trait(c, [0, 12.5], [12.5, 12.5], [12.5, 25]) },
+        double_virage: { nom: 'Double virage court', dessin: c => { c.beginPath(); c.moveTo(0, 12.5); c.bezierCurveTo(8, 12.5, 6, 20, 12.5, 20); c.bezierCurveTo(19, 20, 17, 12.5, 25, 12.5); c.stroke(); } },
+        zigzag: { nom: 'Zigzag en angle', dessin: c => trait(c, [0, 12.5], [5, 6], [10, 19], [15, 6], [20, 19], [25, 12.5]) },
+        zigzag_courbe: { nom: 'Zigzag courbe', dessin: c => { c.beginPath(); c.moveTo(0, 12.5); c.bezierCurveTo(4, 4, 8, 4, 12.5, 12.5); c.bezierCurveTo(17, 21, 21, 21, 25, 12.5); c.stroke(); } },
+        discontinue: { nom: 'Ligne discontinue', dessin: c => { trait(c, [0, 12.5], [6, 12.5]); trait(c, [10, 12.5], [15, 12.5]); trait(c, [19, 12.5], [25, 12.5]); } },
+        t: { nom: 'Croisement en T', dessin: brancheT },
+        t_vert: { nom: 'Croisement en T, tourner (marque verte)', dessin: c => { brancheT(c); vert(c, 5, 15); } },
+        t_demitour: { nom: 'Croisement en T, demi-tour (deux marques)', dessin: c => { brancheT(c); vert(c, 5, 15); vert(c, 5, 7); } },
+        x: { nom: 'Croisement en X', dessin: brancheX },
+        x_vert: { nom: 'Croisement en X, tourner (marque verte)', dessin: c => { brancheX(c); vert(c, 5, 15); } },
+        arrivee: { nom: 'Arrivée (ligne rouge)', dessin: c => { droite(c); c.save(); c.strokeStyle = '#e03131'; c.lineWidth = 2; trait(c, [12.5, 3.5], [12.5, 21.5]); c.restore(); } },
+        pente1: { nom: 'Pente étage 1 (monte vers la flèche)', fond: GRIS.pente, h: u => 6 * u / 25, dessin: c => { legende(c, 'pente 1 ▸'); droite(c); } },
+        pente2: { nom: 'Pente étage 2 (monte vers la flèche)', fond: GRIS.pente, h: u => 6 + 6 * u / 25, dessin: c => { legende(c, 'pente 2 ▸'); droite(c); } },
+        etage1: { nom: 'Étage 1, ligne droite', fond: GRIS.etage1, h: () => 6, dessin: c => { legende(c, 'étage 1'); droite(c); } },
+        etage1_virage: { nom: 'Étage 1, virage', fond: GRIS.etage1, h: () => 6, dessin: c => { legende(c, 'étage 1'); virage(c); } },
+        etage2: { nom: 'Étage 2, ligne droite', fond: GRIS.etage2, h: () => 12, dessin: c => { legende(c, 'étage 2'); droite(c); } },
+        etage2_virage: { nom: 'Étage 2, virage', fond: GRIS.etage2, h: () => 12, dessin: c => { legende(c, 'étage 2'); virage(c); } },
+        bascule: { nom: 'Bascule', fond: GRIS.bascule, bascule: true, dessin: c => {
+            legende(c, 'bascule'); droite(c);
+            c.save(); c.strokeStyle = '#c3c8ce'; c.lineWidth = 0.4; c.setLineDash([1.5, 1.5]); trait(c, [12.5, 0], [12.5, 25]); c.restore();
+        } },
     };
-    const relief = { bascule: 1, tombe: false, z: 0, tangage: 0 };   // bascule : +1 = bord gauche en bas, -1 = bord droit en bas
-    const dans = (z, x, y) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1;
-    /** Hauteur du sol fixe (sans la bascule), en cm. */
-    function hauteurFixe(x, y) {
-        const r = RELIEF[piste];
-        if (!r) return 0;
-        for (const m of r.rampes) if (dans(m, x, y)) {
-            const t = m.axe === 'y' ? (y - m.y0) / (m.y1 - m.y0) : (x - m.x0) / (m.x1 - m.x0);
-            return m.h0 + (m.h1 - m.h0) * t;
-        }
-        for (const e of r.etages) if (dans(e, x, y)) return e.h;
-        return 0;
+    /** Une dalle dans son repere de 25 x 25 cm, tournee de cell.rot quarts de tour. */
+    function dessinerDalle(c, cell) {
+        const d = DALLES[cell.type];
+        if (!d) return;
+        c.save();
+        c.translate(12.5, 12.5); c.rotate((cell.rot || 0) * Math.PI / 2); c.translate(-12.5, -12.5);
+        if (d.fond) { c.fillStyle = d.fond; c.fillRect(0, 0, DALLE, DALLE); }
+        c.strokeStyle = '#111'; c.lineWidth = LARGEUR_LIGNE; c.lineJoin = 'round'; c.lineCap = 'butt';
+        d.dessin(c);
+        c.restore();
     }
-    /** Hauteur du sol, bascule comprise, en cm. */
+    function dessinerGrille(c, grille) {
+        c.strokeStyle = '#dcdfe3'; c.lineWidth = 0.25;   // joints des dalles
+        for (let x = DALLE; x < LARGEUR; x += DALLE) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, HAUTEUR); c.stroke(); }
+        for (let y = DALLE; y < HAUTEUR; y += DALLE) { c.beginPath(); c.moveTo(0, y); c.lineTo(LARGEUR, y); c.stroke(); }
+        grille.forEach((rangee, r) => rangee.forEach((cell, col) => {
+            if (!cell) return;
+            c.save(); c.translate(col * DALLE, r * DALLE); dessinerDalle(c, cell); c.restore();
+        }));
+    }
+    const grilleVide = () => Array.from({ length: RANGEES }, () => Array(COLONNES).fill(null));
+    const copieGrille = g => g.map(rangee => rangee.map(cell => (cell ? { type: cell.type, rot: cell.rot || 0 } : null)));
+    // Piste du concours : boucle avec zigzag, bascule, ligne discontinue, T avec marque verte (branche a droite), montee a
+    // l'etage 1 (virage) puis a l'etage 2, descente, croisement en X et arrivee rouge.
+    const GRILLE_CONCOURS = (() => {
+        const g = grilleVide(), p = (c, r, type, rot = 0) => { g[r][c] = { type, rot }; };
+        p(1, 1, 'virage', 3); p(2, 1, 'pente1'); p(3, 1, 'pente2'); p(4, 1, 'etage2'); p(5, 1, 'pente2', 2); p(6, 1, 'etage1_virage');
+        p(1, 2, 'x'); p(6, 2, 'pente1', 3);
+        p(1, 3, 'arrivee', 1); p(6, 3, 't_vert', 3); p(7, 3, 'droite');
+        p(1, 4, 'virage', 2); p(2, 4, 'droite'); p(3, 4, 'zigzag'); p(4, 4, 'bascule'); p(5, 4, 'discontinue'); p(6, 4, 'virage', 1);
+        return g;
+    })();
+    // « Ma piste » : modifiable avec l'editeur, gardee dans ce navigateur et enregistree avec le programme (.py).
+    const CLE_PERSO = 'mbot2_piste_perso';
+    const perso = { grille: grilleVide(), depart: [37.5, 112.5, 0] };
+    function grilleValide(g) {
+        return Array.isArray(g) && g.length === RANGEES && g.every(r => Array.isArray(r) && r.length === COLONNES &&
+            r.every(cell => cell === null || (cell && DALLES[cell.type] && [0, 1, 2, 3].includes(cell.rot || 0))));
+    }
+    try {
+        const m = JSON.parse(localStorage.getItem(CLE_PERSO));
+        if (m && grilleValide(m.grille)) { perso.grille = copieGrille(m.grille); if (Array.isArray(m.depart) && m.depart.length === 3) perso.depart = m.depart.map(Number); }
+    } catch (e) { /* rien de memorise */ }
+    function sauverPerso() { try { localStorage.setItem(CLE_PERSO, JSON.stringify(perso)); } catch (e) { /* navigation privee */ } }
+
+    // ---------- Relief des dalles ----------
+    const relief = { tombe: false, z: 0, tangage: 0 };
+    let basculesEtat = {};   // « colonne,rangee » -> +1 (cote u = 0 en bas) ... -1 (cote u = 25 en bas)
+    /** Dalle sous le point (x, y) et coordonnees du point dans le repere de la dalle, ou null. */
+    function lieu(x, y) {
+        const p = PISTES[piste];
+        if (!p || !p.grille) return null;
+        const c = Math.floor(x / DALLE), r = Math.floor(y / DALLE);
+        if (c < 0 || r < 0 || c >= COLONNES || r >= RANGEES) return null;
+        const cell = p.grille()[r][c];
+        if (!cell) return null;
+        const th = (cell.rot || 0) * Math.PI / 2, dx = x - c * DALLE - 12.5, dy = y - r * DALLE - 12.5;
+        return { c, r, cell, d: DALLES[cell.type], u: 12.5 + dx * Math.cos(th) + dy * Math.sin(th), v: 12.5 - dx * Math.sin(th) + dy * Math.cos(th) };
+    }
+    /** Hauteur du sol fixe (sans les bascules), en cm. */
+    function hauteurFixe(x, y) {
+        const l = lieu(x, y);
+        return l && l.d && l.d.h ? l.d.h(l.u, l.v) : 0;
+    }
+    /** Hauteur du sol, bascules comprises, en cm. */
     function hauteur(x, y) {
-        const r = RELIEF[piste], b = r && r.bascule;
-        if (b && dans(b, x, y)) return b.pivot + relief.bascule * b.pivot * (x - (b.x0 + b.x1) / 2) / ((b.x1 - b.x0) / 2);
+        const l = lieu(x, y);
+        if (l && l.d && l.d.bascule) {
+            const t = basculesEtat[l.c + ',' + l.r] ?? 1;
+            return PIVOT_BASCULE + t * PIVOT_BASCULE * (l.u - 12.5) / 12.5;
+        }
         return hauteurFixe(x, y);
     }
     /** Bascule : elle penche du cote ou se trouve le centre du robot (environ 0,4 s pour basculer). */
     function majBascule(dt) {
-        const b = RELIEF[piste] && RELIEF[piste].bascule;
-        if (!b || !dans(b, robot.x, robot.y)) return;
-        const cible = robot.x > (b.x0 + b.x1) / 2 ? -1 : 1;
-        relief.bascule += Math.max(-dt * 5, Math.min(dt * 5, cible - relief.bascule));
+        const l = lieu(robot.x, robot.y);
+        if (!l || !l.d || !l.d.bascule) return;
+        const cle = l.c + ',' + l.r, t = basculesEtat[cle] ?? 1, cible = l.u > 12.5 ? -1 : 1;
+        basculesEtat[cle] = t + Math.max(-dt * 5, Math.min(dt * 5, cible - t));
+    }
+    /** Bascules de la piste, pour la vue 3D. */
+    function listeBascules() {
+        const p = PISTES[piste], liste = [];
+        if (p && p.grille) p.grille().forEach((rangee, r) => rangee.forEach((cell, c) => {
+            if (cell && DALLES[cell.type] && DALLES[cell.type].bascule) liste.push({ c, r, rot: cell.rot || 0, t: basculesEtat[c + ',' + r] ?? 1 });
+        }));
+        return liste;
     }
 
     let bloque = false;
@@ -410,6 +456,7 @@
         ctx.drawImage(fond, 0, 0);
         ctx.setTransform(ECH, 0, 0, ECH, 0, 0);
         ctx.strokeStyle = '#495057'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, LARGEUR - 1, HAUTEUR - 1);
+        if (edition.actif) dessinerEdition();
         for (const o of obstacles) {
             ctx.fillStyle = '#b07a46'; ctx.fillRect(o.x, o.y, o.w, o.h);
             ctx.strokeStyle = '#7a4f26'; ctx.lineWidth = 0.6; ctx.strokeRect(o.x, o.y, o.w, o.h);
@@ -770,11 +817,13 @@
     const obstacleSous = (x, y) => obstacles.slice().reverse().find(o => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h);
     canevas.addEventListener('pointerdown', (e) => {
         const [x, y] = versCm(e);
+        if (edition.actif) { if (e.button === 0) poserDalle(x, y); return; }
         if (Math.hypot(x - robot.x, y - robot.y) < 10 * ECHELLE_ROBOT) prise = { cible: robot, dx: robot.x - x, dy: robot.y - y };
         else { const o = obstacleSous(x, y); if (o) prise = { cible: o, dx: o.x - x, dy: o.y - y }; }
         if (prise) { canevas.setPointerCapture(e.pointerId); canevas.classList.add('glisse'); }
     });
     canevas.addEventListener('pointermove', (e) => {
+        if (edition.actif) { const [x, y] = versCm(e); edition.survol = [Math.floor(x / DALLE), Math.floor(y / DALLE)]; return; }
         if (!prise) return;
         const [x, y] = versCm(e);
         prise.cible.x = Math.max(0, Math.min(LARGEUR - (prise.cible.w || 0), x + prise.dx));
@@ -790,7 +839,15 @@
         e.preventDefault();
         robot.a += (e.deltaY > 0 ? 15 : -15) * Math.PI / 180;
     }, { passive: false });
+    canevas.addEventListener('pointerleave', () => { edition.survol = null; });
+    canevas.addEventListener('contextmenu', (e) => {   // edition : clic droit sur une dalle posee = la tourner d'un quart de tour
+        if (!edition.actif) return;
+        e.preventDefault();
+        const [x, y] = versCm(e), c = Math.floor(x / DALLE), r = Math.floor(y / DALLE), cell = perso.grille[r] && perso.grille[r][c];
+        if (cell) { cell.rot = ((cell.rot || 0) + 1) % 4; sauverPerso(); dessinerSol(); }
+    });
     canevas.addEventListener('dblclick', (e) => {
+        if (edition.actif) return;
         const [x, y] = versCm(e), o = obstacleSous(x, y);
         if (o) obstacles.splice(obstacles.indexOf(o), 1);
     });
@@ -800,6 +857,87 @@
         obstacles.push(o);
     });
     $('btn-replacer').addEventListener('click', replacer);
+
+    // ---------- Editeur de piste en dalles (« Ma piste ») ----------
+    // « Modifier la piste » : grille sur la vue de dessus et palette des dalles en dessous. Choisir une dalle, cliquer une
+    // case pour la poser (elle remplace celle qui s'y trouve) ; « Pivoter » tourne la dalle choisie, clic droit sur une
+    // dalle posee la tourne ; « Gomme » retire ; « Départ ici » prend la position actuelle du robot comme depart.
+    const edition = { actif: false, type: 'droite', rot: 0, gomme: false, survol: null };
+    const palette = $('palette-dalles');
+    function vignettes() {
+        palette.textContent = '';
+        for (const [cle, d] of Object.entries(DALLES)) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'vignette-dalle' + (cle === edition.type && !edition.gomme ? ' choisie' : '');
+            b.title = d.nom; b.setAttribute('aria-label', d.nom);
+            b.setAttribute('aria-pressed', String(cle === edition.type && !edition.gomme));
+            const cv = document.createElement('canvas');
+            cv.width = cv.height = 50;
+            const c = cv.getContext('2d');
+            c.scale(2, 2); c.fillStyle = '#fff'; c.fillRect(0, 0, DALLE, DALLE);
+            dessinerDalle(c, { type: cle, rot: edition.rot });
+            b.appendChild(cv);
+            b.addEventListener('click', () => { edition.type = cle; edition.gomme = false; vignettes(); });
+            palette.appendChild(b);
+        }
+        $('outil-gomme').classList.toggle('choisi', edition.gomme);
+        $('outil-gomme').setAttribute('aria-pressed', String(edition.gomme));
+    }
+    function poserDalle(x, y) {
+        const c = Math.floor(x / DALLE), r = Math.floor(y / DALLE);
+        if (c < 0 || r < 0 || c >= COLONNES || r >= RANGEES) return;
+        perso.grille[r][c] = edition.gomme ? null : { type: edition.type, rot: edition.rot };
+        sauverPerso(); dessinerSol();
+    }
+    function dessinerEdition() {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 85, 1, 0.7)'; ctx.lineWidth = 0.3; ctx.setLineDash([1, 1]);
+        for (let x = DALLE; x < LARGEUR; x += DALLE) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HAUTEUR); ctx.stroke(); }
+        for (let y = DALLE; y < HAUTEUR; y += DALLE) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LARGEUR, y); ctx.stroke(); }
+        ctx.setLineDash([]);
+        if (edition.survol) {
+            const [c, r] = edition.survol;
+            ctx.translate(c * DALLE, r * DALLE);
+            if (edition.gomme) { ctx.fillStyle = 'rgba(224, 49, 49, 0.25)'; ctx.fillRect(0, 0, DALLE, DALLE); }
+            else { ctx.globalAlpha = 0.55; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, DALLE, DALLE); dessinerDalle(ctx, { type: edition.type, rot: edition.rot }); ctx.globalAlpha = 1; }
+            ctx.strokeStyle = '#ff5501'; ctx.lineWidth = 0.6; ctx.strokeRect(0, 0, DALLE, DALLE);
+        }
+        ctx.restore();
+    }
+    function entrerEdition() {
+        if (window.vue3dTest && window.vue3dTest.etat().actif) $('btn-vue3d').click();   // l'edition se fait vue de dessus
+        if (piste !== 'perso') {
+            if (!perso.grille.some(r => r.some(Boolean))) {   // premiere fois : on part de la piste du concours
+                perso.grille = copieGrille(GRILLE_CONCOURS); perso.depart = PISTES.puzzle.depart.slice(); sauverPerso();
+            }
+            chargerPiste('perso'); choix.value = 'perso';
+        }
+        edition.actif = true;
+        $('editeur-piste').hidden = false; $('btn-editer-piste').hidden = true;
+        vignettes();
+    }
+    function sortirEdition() {
+        edition.actif = false; edition.survol = null;
+        $('editeur-piste').hidden = true; $('btn-editer-piste').hidden = false;
+    }
+    $('btn-editer-piste').addEventListener('click', entrerEdition);
+    $('outil-terminer').addEventListener('click', sortirEdition);
+    $('outil-pivoter').addEventListener('click', () => { edition.rot = (edition.rot + 1) % 4; vignettes(); });
+    $('outil-gomme').addEventListener('click', () => { edition.gomme = !edition.gomme; vignettes(); });
+    $('outil-depart').addEventListener('click', () => {
+        perso.depart = [Math.round(robot.x * 10) / 10, Math.round(robot.y * 10) / 10, Math.round(robot.a * 180 / Math.PI)];
+        sauverPerso();
+        console_('Départ de « Ma piste » : position actuelle du robot.', 'info');
+    });
+    $('outil-vide').addEventListener('click', () => {
+        if (!confirm('Retirer toutes les dalles de « Ma piste » ?')) return;
+        perso.grille = grilleVide(); sauverPerso(); dessinerSol();
+    });
+    $('outil-concours').addEventListener('click', () => {
+        if (!confirm('Remplacer « Ma piste » par la piste du concours ?')) return;
+        perso.grille = copieGrille(GRILLE_CONCOURS); perso.depart = PISTES.puzzle.depart.slice(); sauverPerso(); dessinerSol(); replacer();
+    });
 
     // Curseurs « Largeur de la piste » et « Échelle du robot »
     function curseur(id, cle, valeur, format, appliquer) {
@@ -824,11 +962,20 @@
     try { pisteMemo = localStorage.getItem('mbot2_piste') || 'ovale'; } catch (e) { /* navigation privee */ }
     chargerPiste(pisteMemo);
     choix.value = piste;
-    choix.addEventListener('change', () => chargerPiste(choix.value));
+    choix.addEventListener('change', () => { if (edition.actif && choix.value !== 'perso') sortirEdition(); chargerPiste(choix.value); });
     requestAnimationFrame(boucle);
 
     window.Simulateur = {
         lancer, arreter, chargerPiste,
+        // « Ma piste » enregistree avec le programme (app.js) : null si une autre piste est choisie
+        exporterPiste: () => (piste === 'perso' ? { grille: copieGrille(perso.grille), depart: perso.depart.slice() } : null),
+        importerPiste(m) {
+            if (!m || !grilleValide(m.grille)) return false;
+            perso.grille = copieGrille(m.grille);
+            if (Array.isArray(m.depart) && m.depart.length === 3) perso.depart = m.depart.map(Number);
+            sauverPerso(); chargerPiste('perso'); choix.value = 'perso';
+            return true;
+        },
         enCours: () => !!execution,
         // pour les tests (console du navigateur) : etat du robot et des capteurs
         etat: () => ({ x: robot.x, y: robot.y, angle: robot.a * 180 / Math.PI, rpmG: robot.rpmG, rpmD: robot.rpmD,
@@ -839,12 +986,13 @@
             fond, LARGEUR, HAUTEUR, ECH, CORPS, ROUE_D, photo, PHOTO,
             version: () => versionSol,
             piste: () => piste,
-            relief: () => RELIEF[piste] || null,
+            bascules: listeBascules,
+            PIVOT_BASCULE, DALLE,
             hauteurFixe,
             obstacles: () => obstacles,
             leds: () => ledsRobot,
             echelle: () => ECHELLE_ROBOT,
-            robot: () => ({ x: robot.x, y: robot.y, a: robot.a, z: relief.z, tangage: relief.tangage, tombe: relief.tombe, bascule: relief.bascule }),
+            robot: () => ({ x: robot.x, y: robot.y, a: robot.a, z: relief.z, tangage: relief.tangage, tombe: relief.tombe }),
         },
     };
 })();

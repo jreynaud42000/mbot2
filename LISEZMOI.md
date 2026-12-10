@@ -98,3 +98,14 @@ dalle (25 cm, 6 cm de dénivelé, environ 13°), bascule de 25 cm pivotant à 3 
 « Relief » de `simulateur.js`. Le robot ralentit un peu en montée, le bloc « angle de tangage » lit la pente, la bascule
 penche du côté du centre du robot, et un robot qui quitte l'étage par le côté tombe (message dans la console).
 Parcours : rampe du côté droit vers l'étage 1 (virage), rampe vers l'étage 2, puis deux rampes pour redescendre au sol.
+
+## Éditeur de piste en dalles (« Ma piste »)
+
+Bouton « Modifier la piste » : grille de 8 × 6 dalles de 25 cm sur la vue de dessus, palette de 20 dalles en dessous
+(lignes, virages, zigzags, ligne discontinue, croisements en T et en X avec marques vertes, arrivée, pentes et étages 1
+et 2, bascule). Choisir une dalle puis cliquer une case la pose (elle remplace la dalle présente) ; « Pivoter » tourne la
+dalle choisie, un clic droit tourne une dalle posée ; « Gomme » retire ; « Départ ici » prend la position du robot.
+La première ouverture part d'une copie de la piste du concours. « Ma piste » est gardée dans le navigateur et enregistrée
+avec le programme dans le fichier `.py` ; le relief, la bascule et la vue 3D suivent les dalles posées.
+L'éditeur ne vérifie pas encore que les lignes de deux dalles voisines se raccordent.
+
