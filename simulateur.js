@@ -79,16 +79,20 @@
             dessin: quadrillage,
         },
         // Piste faite de dalles de 25 cm, comme le « Pack puzzle concours robotique » (Technologie Services, réf. 277697) :
-        // 8 x 6 dalles, boucle avec zigzag, ligne discontinue, croisement en T (marque verte = tourner de ce cote),
-        // bosse, croisement en X et arrivee rouge. Simulation a plat : l'etage et ses rampes sont des zones grises.
+        // 8 x 6 dalles, boucle avec zigzag, bascule, ligne discontinue, croisement en T (marque verte = tourner de ce cote),
+        // montee a l'etage 1 puis a l'etage 2 et descente, croisement en X et arrivee rouge. Vue de dessus : etages et
+        // rampes en zones grises ; leur relief est calcule (RELIEF plus bas) et visible dans la vue 3D.
         puzzle: {
             nom: 'Puzzle concours (dalles 25 cm)', depart: [55, 112.5, 0], obstacles: [],
             dessin(ctx) {
-                // etage 1 et rampes : zones grises claires (sans hauteur), lues comme du fond par les capteurs
-                ctx.fillStyle = '#eceef1'; ctx.fillRect(75, 25, 50, 25);
-                ctx.fillStyle = '#f4f5f7'; ctx.fillRect(50, 25, 25, 25); ctx.fillRect(125, 25, 25, 25);
+                // etages et rampes : zones grises claires, lues comme du fond par les capteurs
+                ctx.fillStyle = '#eceef1'; ctx.fillRect(150, 25, 25, 25);                                  // etage 1 (virage)
+                ctx.fillStyle = '#e2e5e9'; ctx.fillRect(100, 25, 25, 25);                                  // etage 2
+                ctx.fillStyle = '#f4f5f7'; ctx.fillRect(150, 50, 25, 25); ctx.fillRect(125, 25, 25, 25);   // rampes
+                ctx.fillRect(75, 25, 25, 25); ctx.fillRect(50, 25, 25, 25);
                 ctx.fillStyle = '#9aa1a8'; ctx.font = '3px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText('rampe', 62.5, 30); ctx.fillText('étage 1', 100, 30); ctx.fillText('rampe', 137.5, 30);
+                ctx.fillText('étage 1', 162.5, 30); ctx.fillText('étage 2', 112.5, 30); ctx.fillText('rampe', 170, 74);
+                ctx.fillText('rampe', 137.5, 30); ctx.fillText('rampe', 87.5, 30); ctx.fillText('rampe', 62.5, 30);
                 // bascule (dalle du bas, axe au milieu) : vue de dessus, sa pente n'apparait que dans la vue 3D
                 ctx.fillStyle = '#f1f3f5'; ctx.fillRect(100, 100, 25, 25);
                 ctx.fillStyle = '#9aa1a8'; ctx.fillText('bascule', 112.5, 104);
@@ -103,13 +107,11 @@
                 // bas (sens du parcours : vers la droite) : ligne, zigzag, ligne, ligne discontinue
                 trait([50, 112.5], [75, 112.5], [81, 106], [87.5, 119], [94, 106], [100, 112.5], [125, 112.5]);
                 trait([125, 112.5], [131, 112.5]); trait([137, 112.5], [143, 112.5]); trait([149, 112.5], [150, 112.5]);
-                // coins arrondis et cote droit : croisement en T (branche vers la droite) puis bosse
+                // coins arrondis et cote droit : croisement en T (branche vers la droite) puis rampe vers l'etage 1
                 ctx.beginPath(); ctx.arc(150, 100, 12.5, Math.PI / 2, 0, true); ctx.stroke();
-                trait([162.5, 100], [162.5, 70]);
-                ctx.beginPath(); ctx.arc(162.5, 62.5, 7.5, Math.PI / 2, -Math.PI / 2, true); ctx.stroke();
-                trait([162.5, 55], [162.5, 50]);
+                trait([162.5, 100], [162.5, 50]);
                 trait([162.5, 87.5], [187.5, 87.5], [187.5, 81]);
-                // haut : traverse l'etage
+                // haut : etage 1 (virage), rampe, etage 2, rampe, rampe, retour au sol
                 ctx.beginPath(); ctx.arc(150, 50, 12.5, 0, -Math.PI / 2, true); ctx.stroke();
                 trait([150, 37.5], [50, 37.5]);
                 ctx.beginPath(); ctx.arc(50, 50, 12.5, -Math.PI / 2, Math.PI, true); ctx.stroke();
@@ -242,12 +244,19 @@
             obstacles.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h));
     }
     // ---------- Relief (piste Puzzle concours) ----------
-    // Hauteurs ESTIMEES (la fiche du pack ne les donne pas) : etage 1 a 6 cm, rampes d'une dalle (25 cm, environ 13°),
-    // bascule de 25 cm qui pivote a 3 cm du sol. A corriger ici apres mesure du vrai pack.
+    // Hauteurs ESTIMEES (la fiche du pack ne les donne pas) : etage 1 a 6 cm, etage 2 a 12 cm, rampes d'une dalle
+    // (25 cm, 6 cm de denivele, environ 13°), bascule de 25 cm qui pivote a 3 cm du sol. A corriger ici apres mesure.
+    // Parcours : cote droit sol -> etage 1 (virage), haut etage 1 -> etage 2 -> etage 1 -> sol.
+    // Rampe : h0 au debut (x0, ou y0 si axe 'y'), h1 a la fin (x1 ou y1).
     const RELIEF = {
         puzzle: {
-            etage: { x0: 75, x1: 125, y0: 25, y1: 50, h: 6 },
-            rampes: [{ x0: 50, x1: 75, y0: 25, y1: 50, h0: 0, h1: 6 }, { x0: 125, x1: 150, y0: 25, y1: 50, h0: 6, h1: 0 }],
+            etages: [{ x0: 150, x1: 175, y0: 25, y1: 50, h: 6 }, { x0: 100, x1: 125, y0: 25, y1: 50, h: 12 }],
+            rampes: [
+                { x0: 150, x1: 175, y0: 50, y1: 75, axe: 'y', h0: 6, h1: 0 },   // pente etage 1, cote droit
+                { x0: 125, x1: 150, y0: 25, y1: 50, h0: 12, h1: 6 },            // pente etage 2 (montee)
+                { x0: 75, x1: 100, y0: 25, y1: 50, h0: 6, h1: 12 },             // pente etage 2 (descente)
+                { x0: 50, x1: 75, y0: 25, y1: 50, h0: 0, h1: 6 },               // pente etage 1 (descente)
+            ],
             bascule: { x0: 100, x1: 125, y0: 100, y1: 125, pivot: 3 },
         },
     };
@@ -257,8 +266,12 @@
     function hauteurFixe(x, y) {
         const r = RELIEF[piste];
         if (!r) return 0;
-        for (const m of r.rampes) if (dans(m, x, y)) return m.h0 + (m.h1 - m.h0) * (x - m.x0) / (m.x1 - m.x0);
-        return dans(r.etage, x, y) ? r.etage.h : 0;
+        for (const m of r.rampes) if (dans(m, x, y)) {
+            const t = m.axe === 'y' ? (y - m.y0) / (m.y1 - m.y0) : (x - m.x0) / (m.x1 - m.x0);
+            return m.h0 + (m.h1 - m.h0) * t;
+        }
+        for (const e of r.etages) if (dans(e, x, y)) return e.h;
+        return 0;
     }
     /** Hauteur du sol, bascule comprise, en cm. */
     function hauteur(x, y) {

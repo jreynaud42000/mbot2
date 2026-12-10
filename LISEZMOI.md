@@ -93,8 +93,8 @@ Vérifié **sans robot** : trames, découpage, somme XOR, et un envoi complet co
 
 ## Relief (piste « Puzzle concours »)
 
-Hauteurs **estimées**, la fiche du pack réf. 277697 ne les donnant pas : étage 1 à 6 cm, rampes d'une dalle (25 cm,
-environ 13°), bascule de 25 cm pivotant à 3 cm du sol. À corriger après mesure dans `RELIEF` en tête de la partie
+Hauteurs **estimées**, la fiche du pack réf. 277697 ne les donnant pas : étage 1 à 6 cm, étage 2 à 12 cm, rampes d'une
+dalle (25 cm, 6 cm de dénivelé, environ 13°), bascule de 25 cm pivotant à 3 cm du sol. À corriger après mesure dans `RELIEF` en tête de la partie
 « Relief » de `simulateur.js`. Le robot ralentit un peu en montée, le bloc « angle de tangage » lit la pente, la bascule
 penche du côté du centre du robot, et un robot qui quitte l'étage par le côté tombe (message dans la console).
-L'étage 2 n'est pas encore sur la piste.
+Parcours : rampe du côté droit vers l'étage 1 (virage), rampe vers l'étage 2, puis deux rampes pour redescendre au sol.
