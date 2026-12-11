@@ -25,22 +25,28 @@
     // 2. BOITE A OUTILS ET COULEURS
     // ==========================================
     // Une couleur par categorie, utilisee a la fois par la puce et par TOUS ses blocs. Aucune couleur en double.
+    // Harmonisation avec l'editeur micro:bit (EasyBloc, dec. 2026) : memes noms, couleurs et ordre pour les categories
+    // communes ; les categories propres au mBot2 prennent la couleur de leur equivalent micro:bit (Capteurs mBuild =
+    // Capteurs, Capteurs CyberPi = Entrees/Sorties, Ecran = Matrice LED, Son = Actionneurs (Audio), Deplacements = Servos,
+    // Moteurs = Cartes d'extension, Evenements = Radio, celle des messages) ; LED a sa propre couleur. Couleurs foncees :
+    // texte blanc des blocs a 4,5:1 au moins.
     const PALETTE_CATEGORIES = {
-        'Événements': '#f59f00',
-        'Contrôle': '#e8590c',
-        'Déplacements': '#1c7ed6',
-        'Moteurs': '#0b7285',
-        'Capteurs mBuild': '#2b8a3e',
-        'Écran': '#7048e8',
-        'LED': '#f03e3e',
-        'Son': '#be4bdb',
-        'Capteurs CyberPi': '#82c91e',
-        'Logique': '#5c7cfa',
-        'Maths': '#20c997',
-        'Texte': '#a9746e',
-        'Variables': '#e64980',
-        'Listes': '#a61e4d',
-        'Fonctions': '#495057',
+        'Événements': '#336C93',
+        'Boucles': '#BD4500',
+        'Logique': '#936D0A',
+        'Temps': '#2242A9',
+        'Déplacements': '#356D48',
+        'Moteurs': '#5C5C1E',
+        'Capteurs mBuild': '#00727A',
+        'Capteurs CyberPi': '#3D4B62',
+        'Écran': '#B6131D',
+        'LED': '#9C1E7A',
+        'Son': '#7B2E2E',
+        'Variables': '#A10D6E',
+        'Maths': '#6A244E',
+        'Texte': '#6D4415',
+        'Fonctions': '#5F2BD4',
+        'Listes': '#88009B',
     };
     const BLOCS_PALETTE_SUPPLEMENTAIRES = {
         'Variables': ['variables_get', 'variables_set', 'math_change'],
@@ -74,15 +80,24 @@
                 titre('Messages'),
                 bloc('mb_quand_recu'), bloc('mb_diffuser'),
             ] },
-            { kind: 'category', name: 'Contrôle', contents: [
-                titre('Attendre', true),
-                bloc('mb_attendre', { S: nb(1) }), bloc('mb_attendre_jusqua'),
-                titre('Répéter'),
+            // « Controle » decoupe comme le micro:bit : Boucles, Logique (conditions comprises), Temps.
+            { kind: 'category', name: 'Boucles', contents: [
+                titre('Répéter', true),
                 bloc('mb_toujours'), bloc('controls_repeat_ext'), bloc('controls_whileUntil'),   // vides, comme EasyBloc R4 WiFi
                 bloc('controls_for'),
                 titre('Sortir de la boucle'), bloc('controls_flow_statements'),
-                titre('Conditions'),
+            ] },
+            { kind: 'category', name: 'Logique', contents: [
+                titre('Conditions', true),
                 bloc('controls_if'), bloc('controls_if', null, { extraState: { hasElse: true } }),
+                titre('Comparer et combiner'),
+                bloc('logic_compare', { B: nb(0) }), bloc('logic_operation'), bloc('logic_negate'), bloc('logic_boolean'),
+            ] },
+            { kind: 'category', name: 'Temps', contents: [
+                titre('Attendre', true),
+                bloc('mb_attendre', { S: nb(1) }), bloc('mb_attendre_jusqua'),
+                titre('Chronomètre'),
+                bloc('mb_chrono'), bloc('mb_chrono_raz'),
             ] },
             { kind: 'category', name: 'Déplacements', contents: [
                 titre('Pendant une durée', true),
@@ -108,6 +123,14 @@
                 titre('Couleur du sol'),
                 bloc('mb_couleur_est'),
             ] },
+            { kind: 'category', name: 'Capteurs CyberPi', contents: [
+                titre('Boutons', true),
+                bloc('mb_bouton'),
+                titre('Mesures'),
+                bloc('mb_luminosite'), bloc('mb_bruit'), bloc('mb_batterie'),
+                titre('Mouvement (gyroscope)'),
+                bloc('mb_inclinaison'), bloc('mb_raz_cap'), bloc('mb_secoue'),
+            ] },
             { kind: 'category', name: 'Écran', contents: [
                 titre('Afficher', true),
                 bloc('mb_ecran_ligne', { TEXTE: txt('Bonjour !') }), bloc('mb_ecran_ecrire', { TEXTE: txt('Bonjour') }),
@@ -129,20 +152,7 @@
                 titre('Réglages'),
                 bloc('mb_son_volume', { V: nb(50) }), bloc('mb_son_stop'),
             ] },
-            { kind: 'category', name: 'Capteurs CyberPi', contents: [
-                titre('Boutons', true),
-                bloc('mb_bouton'),
-                titre('Mesures'),
-                bloc('mb_luminosite'), bloc('mb_bruit'), bloc('mb_batterie'),
-                titre('Mouvement (gyroscope)'),
-                bloc('mb_inclinaison'), bloc('mb_raz_cap'), bloc('mb_secoue'),
-                titre('Chronomètre'),
-                bloc('mb_chrono'), bloc('mb_chrono_raz'),
-            ] },
-            { kind: 'sep' },
-            { kind: 'category', name: 'Logique', contents: [
-                bloc('logic_compare', { B: nb(0) }), bloc('logic_operation'), bloc('logic_negate'), bloc('logic_boolean'),
-            ] },
+            { kind: 'category', name: 'Variables', custom: 'VARIABLE' },
             { kind: 'category', name: 'Maths', contents: [
                 bloc('math_number'), bloc('math_arithmetic', { A: nb(1), B: nb(1) }),
                 bloc('math_random_int', { FROM: nb(1), TO: nb(10) }), bloc('math_round', { NUM: nb(3.1) }),
@@ -152,12 +162,11 @@
             { kind: 'category', name: 'Texte', contents: [
                 bloc('text'), bloc('text_join'), bloc('text_length', { VALUE: txt('mBot2') }),
             ] },
-            { kind: 'category', name: 'Variables', custom: 'VARIABLE' },
+            { kind: 'category', name: 'Fonctions', custom: 'PROCEDURE' },
             { kind: 'category', name: 'Listes', contents: [
                 bloc('lists_create_with', null, { extraState: { itemCount: 3 } }), bloc('lists_length'),
                 bloc('lists_getIndex'), bloc('lists_setIndex'), bloc('controls_forEach'),
             ] },
-            { kind: 'category', name: 'Fonctions', custom: 'PROCEDURE' },
         ],
     };
 
@@ -201,19 +210,21 @@
         flyoutBackgroundColour: '#ffffff', flyoutForegroundColour: '#000000', flyoutOpacity: 1, scrollbarColour: '#000000',
         insertionMarkerColour: '#000000', insertionMarkerOpacity: 0.3, cursorColour: '#000000' });
     const THEME_CLAIR = theme('clairMbot2', Blockly.Themes.Classic, {
-        workspaceBackgroundColour: '#f2f2ef', toolboxBackgroundColour: '#2e2e2e', toolboxForegroundColour: '#dddddd',   // gris doux plutot que blanc
+        workspaceBackgroundColour: '#f2f2ef', toolboxBackgroundColour: '#1a1b1c', toolboxForegroundColour: '#dddddd',   // gris doux ; colonne comme le micro:bit
         flyoutBackgroundColour: '#dcdcd7', flyoutForegroundColour: '#555555', flyoutOpacity: 1 });
     const THEMES_SAISON = {
         halloween: theme('halloweenMbot2', THEME_SOMBRE, { workspaceBackgroundColour: '#141414', toolboxBackgroundColour: '#0f0d12', flyoutBackgroundColour: '#1f1a24', scrollbarColour: '#6b4a80' }),
         noel: theme('noelMbot2', THEME_SOMBRE, { workspaceBackgroundColour: '#0d1b2a', toolboxBackgroundColour: '#08131f', flyoutBackgroundColour: '#13263a', scrollbarColour: '#4a6a8a' }),
         salon: theme('salonMbot2', THEME_SOMBRE, { workspaceBackgroundColour: '#12163a', toolboxBackgroundColour: '#0c1030', flyoutBackgroundColour: '#171c47', scrollbarColour: '#4b5bb0' }),
     };
+    // Sombre par defaut : fonds de la charte Educatech, colonne des categories comme le micro:bit (#1a1b1c).
+    const THEME_DEFAUT = theme('defautMbot2', THEMES_SAISON.salon, { toolboxBackgroundColour: '#1a1b1c' });
     const racine = document.documentElement;
     function themeCourant() {
         const clair = racine.dataset.theme === 'light', eleve = racine.dataset.contrast === 'high';
         if (clair) return eleve ? THEME_CLAIR_ELEVE : THEME_CLAIR;
         // Sombre sans theme de saison : charte Educatech (comme les editeurs micro:bit et mBot1), comme le salon.
-        return eleve ? THEME_SOMBRE_ELEVE : (THEMES_SAISON[racine.dataset.saison || 'salon'] || THEME_SOMBRE);
+        return eleve ? THEME_SOMBRE_ELEVE : (racine.dataset.saison ? (THEMES_SAISON[racine.dataset.saison] || THEME_SOMBRE) : THEME_DEFAUT);
     }
 
     // ==========================================
@@ -337,7 +348,7 @@
         ].concat(enJson(Blockly.Procedures.flyoutCategory(w)).filter(d => d.type !== 'procedures_defnoreturn')));
     })();
 
-    // Colonne de blocs : « Contrôle » (boucles) ouverte au demarrage, pour voir tout de suite des blocs ; elle recouvre le
+    // Colonne de blocs : « Boucles » ouverte au demarrage, pour voir tout de suite des blocs ; elle recouvre le
     // programme et se referme d'un clic hors du programme (simulation, console, bandeau). Blockly la referme deja au clic
     // sur le fond, sur la categorie ouverte et pendant le glisser d'un bloc.
     (function colonneDeBlocsR4() {
@@ -345,7 +356,7 @@
         const volet = boite && boite.getFlyout && boite.getFlyout();
         if (!boite || !volet) return;
         setTimeout(() => {
-            const controle = boite.getToolboxItems().find(i => i.getName && i.getName() === 'Contrôle');
+            const controle = boite.getToolboxItems().find(i => i.getName && i.getName() === 'Boucles');
             if (controle && !boite.getSelectedItem()) boite.setSelectedItem(controle);
         }, 300);
         document.addEventListener('pointerdown', e => {

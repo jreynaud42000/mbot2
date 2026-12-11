@@ -32,7 +32,7 @@ const ETAPES_GENERAL = [
     },
     {
         titre: 'Le début du programme',
-        texte: 'Un programme commence toujours par un bloc jaune « quand… » de la catégorie Événements. Un bloc posé seul, ' +
+        texte: 'Un programme commence toujours par un bloc bleu « quand… » de la catégorie Événements. Un bloc posé seul, ' +
             'sans être accroché sous un de ces blocs, est grisé : il ne s\'exécute pas.',
         cible: () => categorie('Événements'),
         avant: () => ouvrirCategorie('Événements'),
