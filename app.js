@@ -172,9 +172,11 @@
 
     function appliquerPalette(toolbox) {
         const parType = {};
-        // A l'envers : un bloc general montre aussi dans une categorie du robot (« distance < 15 » dans Capteurs mBuild)
-        // garde la couleur de sa categorie d'origine (Logique), placee plus bas.
-        for (const cat of toolbox.contents.slice().reverse()) {
+        // Categories generales d'abord : un bloc general montre aussi dans une categorie du robot (« distance < 15 » dans
+        // Capteurs mBuild) garde la couleur de sa categorie d'origine (Logique) ; une couleur deja donnee n'est pas ecrasee.
+        const GENERALES = ['Boucles', 'Logique', 'Temps', 'Variables', 'Maths', 'Texte', 'Fonctions', 'Listes'];
+        const ordre = toolbox.contents.filter(c => GENERALES.includes(c.name)).concat(toolbox.contents.filter(c => !GENERALES.includes(c.name)));
+        for (const cat of ordre) {
             if (cat.kind !== 'category') continue;
             const couleur = PALETTE_CATEGORIES[cat.name];
             cat.colour = couleur;
