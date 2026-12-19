@@ -5,6 +5,10 @@
 // qui pivote ; le robot est un petit chassis surmonte de la photo vue de dessus, avec ses roues et ses LED.
 // Reperes : simulateur en cm (x vers la droite, y vers le bas, z vers le haut) -> Three.js (x, y vers le haut, z) :
 // X = x - 100, Y = z, Z = y - 75. Three.js n'est charge qu'au premier clic sur « Vue 3D ».
+// Dec. 2026, repris de l'editeur Maqueen : rendu realiste du robot (maquette A : materiaux physiques, aluminium anodise,
+// pneus crantes, capteur a ultrasons, LED qui brillent, contre-jour bleute), roues qui tournent et deplacement lisse
+// (le robot dessine glisse vers la position calculee ; la simulation et les capteurs ne changent pas). Sans lissage si
+// le systeme demande moins d'animations.
 
 const $ = id => document.getElementById(id);
 const bouton = $('btn-vue3d'), canevas3d = $('piste3d'), plat = $('piste'), aide = document.querySelector('.aide-piste');
@@ -13,6 +17,8 @@ const AIDE_3D = 'Vue 3D : glissez pour tourner autour de la piste, molette pour 
 
 let THREE = null, scene, camera, rendu, solMesh, texture, robot3d, ledsMesh = [], bascules3d = [], ponts3d = [], obstacles3d;
 let actif = false, versionVue = -1, pisteVue = null, nbObstacles = -1;
+let affiche = null, roues = [], dernierInstant = 0;   // robot tel qu'il est dessine (lisse) et ses roues
+const moinsAnimer = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cam = { lacet: -0.7, site: 0.85, distance: 230 };
 
 const S = () => window.Simulateur.vue3d;
@@ -25,13 +31,17 @@ async function initialiser() {
     camera = new THREE.PerspectiveCamera(45, 4 / 3, 1, 2000);
     rendu = new THREE.WebGLRenderer({ canvas: canevas3d, antialias: true });
     rendu.shadowMap.enabled = true;
-    scene.add(new THREE.HemisphereLight('#ffffff', '#8a8f96', 1.6));
+    scene.environment = environnement();   // reflets des pieces metalliques (aluminium, ultrasons, jantes)
+    scene.add(new THREE.HemisphereLight('#ffffff', '#6f757d', 1.3));
     const soleil = new THREE.DirectionalLight('#ffffff', 1.6);
     soleil.position.set(-80, 180, -60);
     soleil.castShadow = true;
     Object.assign(soleil.shadow.camera, { left: -130, right: 130, top: 110, bottom: -110, near: 10, far: 500 });
     soleil.shadow.mapSize.set(1024, 1024);
     scene.add(soleil);
+    const contreJour = new THREE.DirectionalLight('#9cc7ff', 0.6);   // lisere bleute (rendu realiste)
+    contreJour.position.set(140, 90, 120);
+    scene.add(contreJour);
     texture = new THREE.CanvasTexture(S().fondSol());   // sol sans les tabliers des ponts
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
@@ -42,6 +52,21 @@ async function initialiser() {
 }
 
 /** Sol : plaque de 200 x 150 cm, 1,25 cm par maille, soulevee selon le relief de la piste. */
+/** Ciel en degrade (clair en haut, sol chaud en bas) filtre par PMREM : donne aux metaux quelque chose a refleter. */
+function environnement() {
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 32;
+    const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 32);
+    g.addColorStop(0, '#f4f7fb'); g.addColorStop(0.48, '#c9d3de'); g.addColorStop(0.52, '#8d8a84'); g.addColorStop(1, '#5d5b57');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 32);
+    const t = new THREE.CanvasTexture(cv);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(rendu), env = pmrem.fromEquirectangular(t).texture;
+    pmrem.dispose(); t.dispose();
+    return env;
+}
+
 function construireSol() {
     if (solMesh) { scene.remove(solMesh); solMesh.geometry.dispose(); }
     const v = S(), geo = new THREE.PlaneGeometry(v.LARGEUR, v.HAUTEUR, 160, 120);
@@ -49,7 +74,8 @@ function construireSol() {
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setY(i, v.hauteurFixe(pos.getX(i) + v.LARGEUR / 2, pos.getZ(i) + v.HAUTEUR / 2));
     geo.computeVertexNormals();
-    solMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texture }));
+    // Sol creme legerement grise, sinon l'eclairage sature le fond et efface les gris clairs du relief et des joints.
+    solMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texture, color: '#d8d5cf' }));
     solMesh.receiveShadow = true;
     scene.add(solMesh);
     // Bascules : planche texturee par sa dalle, sur un pied central. Elle penche le long de l'axe u de la dalle
@@ -105,46 +131,129 @@ function construireSol() {
     }
 }
 
-/** Robot : chassis sombre, deux roues, photo vue de dessus posee au-dessus, 5 LED du CyberPi. */
+/** Roue a pneu crante et jante ; groupe qui tourne autour de son axe (z) avec la distance parcourue (lisser). */
+function creerRoue(R, LW, couleurJante, cote) {
+    const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0 }, o));
+    const roue = new THREE.Group(), pneu = mat('#161616', { roughness: 0.95 });
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(R, R, LW, 40), pneu);
+    p.rotation.x = Math.PI / 2; p.castShadow = true;
+    const jante = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.6, R * 0.6, LW + 0.08, 32), mat(couleurJante, { metalness: 0.6, roughness: 0.35 }));
+    jante.rotation.x = Math.PI / 2;
+    const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.16, R * 0.16, LW + 0.16, 16), mat('#d5d9de', { metalness: 0.9, roughness: 0.25 }));
+    moyeu.rotation.x = Math.PI / 2;
+    roue.add(p, jante, moyeu);
+    for (let k = 0; k < 24; k++) {   // crampons du pneu
+        const a = k / 24 * Math.PI * 2, cran = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, LW * 0.86), pneu);
+        cran.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
+        cran.rotation.z = a;
+        roue.add(cran);
+    }
+    roue.userData = { cote, r: R };
+    return roue;
+}
+
+/** Face horizontale texturee par un rectangle de la photo vue de dessus (coins en px de la photo). */
+function facePhoto(tex, [px0, py0, px1, py1], versXZ, y) {
+    const v = S(), W = v.photo.naturalWidth, H = v.photo.naturalHeight, pos = [], uv = [];
+    for (const [px, py] of [[px0, py0], [px1, py0], [px1, py1], [px0, py1]]) {
+        const [X, Z] = versXZ(px, py);
+        pos.push(X, y, Z); uv.push(px / W, 1 - py / H);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, side: THREE.DoubleSide, transparent: true, alphaTest: 0.3 }));
+    m.receiveShadow = true;
+    return m;
+}
+
+/** mBot2 realiste (maquette A, dec. 2026) construit sur la photo vue de dessus (images/mbot2_dessus.png, robot tourne
+    vers la gauche) : la photo de la carte et du CyberPi est plaquee sur le dessus du chassis en aluminium bleu ;
+    capteur a ultrasons 2 a l'avant (yeux sombres cercles de bleu), roues de 6,5 cm a crampons, roulette sous l'avant,
+    5 LED du CyberPi qui brillent. Reperes de la photo : x vers l'arriere, y vers la gauche du robot ; avant = +X,
+    droite = +Z. Dimensions mesurees sur la photo (20,8 px/cm). */
 function creerRobot() {
-    const v = S(), C = v.CORPS;
+    const v = S(), k = v.PHOTO.pxParCm;
+    const versXZ = (px, py) => [(v.PHOTO.axeX - px) / k, (v.PHOTO.axeY - py) / k];
+    const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0 }, o));
+    const ombre = m => { m.castShadow = true; return m; };
     robot3d = new THREE.Group();
     robot3d.rotation.order = 'YZX';
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(C.avant - C.arriere - 1, 5, 9.6), new THREE.MeshLambertMaterial({ color: '#2b3a46' }));
-    chassis.position.set((C.avant + C.arriere) / 2 - 0.5, 3.5, 0);
-    chassis.castShadow = true;
+    // 1. Chassis en aluminium anodise bleu, sous la plaque photographiee (px 45 a 335, py 46 a 249)
+    const [xAv, zG] = versXZ(45, 46), [xAr, zD] = versXZ(335, 249), HAUT = 6.2;
+    const chassis = ombre(new THREE.Mesh(new THREE.BoxGeometry(xAv - xAr, HAUT - 1.6, zG - zD), mat('#1d9ad6', { metalness: 0.55, roughness: 0.38 })));
+    chassis.position.set((xAv + xAr) / 2, (HAUT + 1.6) / 2, (zG + zD) / 2);
     robot3d.add(chassis);
-    const matRoue = new THREE.MeshLambertMaterial({ color: '#141414' });
-    for (const cote of [-1, 1]) {
-        const roue = new THREE.Mesh(new THREE.CylinderGeometry(v.ROUE_D / 2, v.ROUE_D / 2, 1.7, 24), matRoue);
-        roue.rotation.x = Math.PI / 2;
-        roue.position.set(0, v.ROUE_D / 2, cote * (C.demiLargeur - 0.85));
-        roue.castShadow = true;
-        robot3d.add(roue);
-    }
-    // Photo : meme placement que la vue de dessus (axe des roues en x = 237 px, milieu en y = 149 px)
     const poserPhoto = () => {
-        const s = v.PHOTO.pxParCm, w = v.photo.naturalWidth / s, h = v.photo.naturalHeight / s;
         const tex = new THREE.Texture(v.photo);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.needsUpdate = true;
-        const geo = new THREE.PlaneGeometry(w, h);
-        geo.rotateX(-Math.PI / 2);
-        geo.rotateY(Math.PI);   // photo : robot tourne vers la gauche, x de l'image vers l'arriere
-        geo.translate((v.PHOTO.axeX - v.photo.naturalWidth / 2) / s, 0, (v.PHOTO.axeY - v.photo.naturalHeight / 2) / s);
-        const dessus = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.3 }));
-        dessus.position.y = 6.4;
-        dessus.castShadow = true;
-        robot3d.add(dessus);
+        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.needsUpdate = true;
+        robot3d.add(facePhoto(tex, [45, 46, 335, 249], versXZ, HAUT + 0.03));
     };
     if (v.photo.complete && v.photo.naturalWidth) poserPhoto(); else v.photo.addEventListener('load', poserPhoto, { once: true });
+    // 2. Capteur a ultrasons 2 : boitier sombre, deux yeux (grille sombre) cercles d'un anneau de LED bleues
+    const xUS = versXZ(45, 0)[0];
+    const boitier = ombre(new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.4, 6.4), mat('#24282d', { roughness: 0.45 })));
+    boitier.position.set(xUS + 1.05, 4.2, 0);
+    robot3d.add(boitier);
+    for (const z of [-1.9, 1.9]) {
+        const oeil = ombre(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.7, 32), mat('#3a3f46', { metalness: 0.7, roughness: 0.3 })));
+        oeil.rotation.z = Math.PI / 2; oeil.position.set(xUS + 2.4, 4.2, z);
+        const grille = new THREE.Mesh(new THREE.CircleGeometry(0.82, 32), mat('#14171a', { roughness: 0.9 }));
+        grille.rotation.y = Math.PI / 2; grille.position.set(xUS + 2.76, 4.2, z);
+        const anneau = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.1, 8, 40), mat('#7cc4ff', { emissive: '#3f9dff', emissiveIntensity: 0.9 }));
+        anneau.rotation.y = Math.PI / 2; anneau.position.set(xUS + 2.76, 4.2, z);
+        robot3d.add(oeil, grille, anneau);
+    }
+    // 3. Roues (photo : centre en x = 237 px, pneus de 2,2 cm de large de part et d'autre de la plaque)
+    roues = [];
+    for (const cote of [-1, 1]) {
+        const roue = creerRoue(v.ROUE_D / 2, 2.2, '#2a2e33', cote);
+        roue.position.set(0, v.ROUE_D / 2, cote * 6.0);
+        robot3d.add(roue);
+        roues.push(roue);
+    }
+    // 4. Roulette a bille sous l'avant
+    const support = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.5, 20), mat('#2a2e33'));
+    support.position.set(7.5, 1.35, 0);
+    const bille = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 12), mat('#d5d9de', { metalness: 0.9, roughness: 0.2 }));
+    bille.position.set(7.5, 0.6, 0);
+    robot3d.add(support, bille);
+    // 5. LED du CyberPi (1 a gauche, 5 a droite), lumineuses quand elles sont allumees
+    ledsMesh = [];
     for (let i = 0; i < 5; i++) {
-        const led = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), new THREE.MeshBasicMaterial({ color: '#000' }));
-        led.position.set(-4.5, 6.8, -2.4 + i * 1.2);
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#3a4048', { roughness: 0.25 }));
+        led.position.set(-4.5, HAUT + 0.3, -2.4 + i * 1.2);
         robot3d.add(led);
         ledsMesh.push(led);
     }
+    robot3d.userData.voie = v.ENTRAXE;
     scene.add(robot3d);
+}
+
+/** Lissage : le robot dessine rejoint la position calculee en ~0,1 s ; un saut (robot replace, deplace a la souris)
+    est suivi d'un coup. Les roues tournent de la distance parcourue par chacune. */
+function lisser(cible, dt) {
+    const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const saut = !affiche || Math.hypot(cible.x - affiche.x, cible.z - affiche.z) > 15 || cible.tombe !== affiche.tombe;
+    const x0 = affiche ? affiche.x : cible.x, z0 = affiche ? affiche.z : cible.z, c0 = affiche ? affiche.cap : cible.cap;
+    if (saut || moinsAnimer()) affiche = Object.assign({}, cible);
+    else {
+        const k = 1 - Math.exp(-dt / 0.09), kc = 1 - Math.exp(-dt / 0.14);
+        affiche.x += (cible.x - affiche.x) * k;
+        affiche.y += (cible.y - affiche.y) * k;
+        affiche.z += (cible.z - affiche.z) * k;
+        affiche.cap = c0 + angle(cible.cap - c0) * kc;
+        affiche.tangage += (cible.tangage - affiche.tangage) * k;
+        affiche.echelle = cible.echelle;
+        affiche.tombe = cible.tombe;
+    }
+    if (saut) return;
+    // Distance parcourue vers l'avant (signe) et rotation : roue gauche / droite (cm), puis angle de chaque roue.
+    const avance = (affiche.x - x0) * Math.cos(c0) - (affiche.z - z0) * Math.sin(c0);   // avant local = (cos, 0, -sin)
+    const dCap = angle(affiche.cap - c0), voie = robot3d.userData.voie || 11;
+    for (const roue of roues) roue.rotation.z -= (avance + roue.userData.cote * dCap * voie / 2) / (roue.userData.r * (affiche.echelle || 1));
 }
 
 function majScene() {
@@ -167,16 +276,20 @@ function majScene() {
         nbObstacles = obs.length;
     }
     obs.forEach((o, i) => { const [X, , Z] = versThree(o.x + o.w / 2, o.y + o.h / 2, 0); obstacles3d.children[i].position.set(X, 7.5, Z); });
-    // robot
+    // robot, dessine lisse
+    const maintenant = performance.now(), dt = Math.min(0.1, (maintenant - (dernierInstant || maintenant)) / 1000);
+    dernierInstant = maintenant;
     const r = v.robot(), [X, Y, Z] = versThree(r.x, r.y, r.z);
-    robot3d.position.set(X, Y, Z);
-    robot3d.rotation.y = -r.a;
-    robot3d.rotation.z = r.tangage;
-    robot3d.rotation.x = r.tombe ? 0.5 : 0;   // tombe : couche sur le cote
-    robot3d.scale.setScalar(v.echelle());
+    lisser({ x: X, y: Y, z: Z, cap: -r.a, tangage: r.tangage, echelle: v.echelle(), tombe: !!r.tombe }, dt);
+    robot3d.position.set(affiche.x, affiche.y, affiche.z);
+    robot3d.rotation.y = affiche.cap;
+    robot3d.rotation.z = affiche.tangage;
+    robot3d.rotation.x = affiche.tombe ? 0.5 : 0;   // tombe : couche sur le cote
+    robot3d.scale.setScalar(affiche.echelle);
     v.leds().forEach(([rr, g, b], i) => {
-        const allumee = rr || g || b;
-        ledsMesh[i].material.color.setRGB(allumee ? rr / 255 : 0.2, allumee ? g / 255 : 0.22, allumee ? b / 255 : 0.25);
+        const m = ledsMesh[i].material;
+        if (rr || g || b) { m.color.setRGB(rr / 255, g / 255, b / 255); m.emissive.setRGB(rr / 255, g / 255, b / 255); m.emissiveIntensity = 1.6; }
+        else { m.color.set('#3a4048'); m.emissive.setRGB(0, 0, 0); }
     });
     // bascules : pente t * PIVOT / (D / 2) le long de l'axe u de la dalle
     const etats = Object.fromEntries(v.bascules().map(bs => [bs.c + ',' + bs.r, bs.t]));
@@ -222,6 +335,14 @@ function manipulationCamera() {
     canevas3d.addEventListener('pointerup', lacher);
     canevas3d.addEventListener('pointercancel', lacher);
     canevas3d.addEventListener('wheel', e => { e.preventDefault(); cam.distance = Math.max(60, Math.min(450, cam.distance * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
+    // Clavier : fleches pour tourner, + et - pour zoomer (la vue reste utilisable sans souris).
+    canevas3d.tabIndex = 0;
+    canevas3d.addEventListener('keydown', e => {
+        const k = { ArrowLeft: () => { cam.lacet += 0.1; }, ArrowRight: () => { cam.lacet -= 0.1; },
+                    ArrowUp: () => { cam.site = Math.min(1.5, cam.site + 0.08); }, ArrowDown: () => { cam.site = Math.max(0.15, cam.site - 0.08); },
+                    '+': () => { cam.distance = Math.max(60, cam.distance * 0.9); }, '-': () => { cam.distance = Math.min(450, cam.distance * 1.1); } }[e.key];
+        if (k) { k(); e.preventDefault(); }
+    });
 }
 
 bouton.addEventListener('click', async () => {
@@ -241,7 +362,7 @@ bouton.addEventListener('click', async () => {
     }
     plat.hidden = actif;
     canevas3d.hidden = !actif;
-    if (actif) requestAnimationFrame(boucle);
+    if (actif) { affiche = null; dernierInstant = 0; requestAnimationFrame(boucle); }
 });
 
-window.vue3dTest = { cam, etat: () => ({ actif, charge: !!THREE }) };
+window.vue3dTest = { cam, etat: () => ({ actif, charge: !!THREE }), affiche: () => (affiche ? Object.assign({}, affiche) : null) };
