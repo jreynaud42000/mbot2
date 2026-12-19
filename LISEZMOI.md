@@ -36,6 +36,8 @@ saisons, blocs de la couleur de la puce de leur catégorie, titres de groupe ave
 | `vue3d.js` | vue 3D de la piste et du robot (bouton « Vue 3D ») : relief de la piste Puzzle concours, bascule, ombres ; Three.js chargé au premier clic |
 | `scene.js` | extension « Scène » : scène de lutins 480 × 360 façon Scratch (dessins, clics, clavier, moteur des lutins), reprise de l'éditeur Maqueen |
 | `blocs_scene.js` | les 23 blocs de l'extension « Scène » (simulateur seulement ; `pass` dans le code Python du robot) |
+| `exercices.js` | moteur des exercices pas à pas : liste, panneau « Mission », vérification des blocs, des questions et du comportement dans le simulateur |
+| `exercices_mbot2.js` | les 17 exercices (5e, 4e, 3e) : consignes, indices, règles, blocs de départ et solutions |
 | `lib/three/` | Three.js 0.160.0 (`three.module.min.js`, licence MIT dans `lib/three/LICENSE`), embarqué pour fonctionner hors ligne |
 | `televersement.js` | envoi du programme dans le CyberPi par USB (protocole F3…F4 de mBlock) et console du robot |
 | `bandeau.js` | thème, contraste, saisons et décors, puces, recherche de blocs (repris de `easybloc_ts_mode_classe`) |
@@ -140,3 +142,17 @@ du simulateur ; la scène prend la place de la piste, le CyberPi reste dessous. 
 - « quand le lutin est cliqué » et « quand la touche est pressée » lancent la simulation si elle est arrêtée ; le contact
   (bord ou autre lutin) se déclenche une fois, au début du contact.
 - Sur le robot, ces blocs ne font rien : le CyberPi n'a pas de scène.
+
+## Exercices pas à pas (19/12/2026, repris de l'éditeur Maqueen)
+
+Fichier > Apprendre > « Exercices pas à pas ». 17 exercices suivant le projet d'aménagement des programmes de
+technologie du cycle 4 (CSP, juin 2025) : 5e « Lire et modifier un programme » (6), 4e « Compléter et faire évoluer »
+(6), 3e « Concevoir et structurer » (5). Chaque exercice : consigne, 3 indices, solution, étoiles (3 sans aide, une de
+moins par indice ou mauvaise réponse, 1 avec la solution). Un exercice s'ouvre quand le précédent est réussi ; la case
+« Tout ouvrir (enseignant) » les ouvre tous.
+
+- Trois vérifications : blocs posés (règle), question à choix, comportement du robot dans le simulateur (revenir au
+  départ après un carré, suivre l'ovale 15 s, s'arrêter sur la zone verte).
+- Progression par prénom (pas de nom de famille), dans le navigateur (`mbot2_exercices_v1`), exportable en `.json`.
+- Pour ajouter ou modifier un exercice : `exercices_mbot2.js` (format décrit en tête du fichier). Ne pas changer l'`id`
+  d'un exercice déjà utilisé : la progression s'y rattache.

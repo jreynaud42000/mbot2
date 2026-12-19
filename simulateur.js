@@ -1091,7 +1091,9 @@
         },
         // pour les tests (console du navigateur) : etat du robot et des capteurs
         etat: () => ({ x: robot.x, y: robot.y, angle: robot.a * 180 / Math.PI, rpmG: robot.rpmG, rpmD: robot.rpmD,
-                       distance: mesureUltrasons(), ligne: Object.keys(QUAD_L).map(voitLigne), ecart: ecartLigne(), leds: ledsRobot.map(l => l.slice()) }),
+                       distance: mesureUltrasons(), ligne: Object.keys(QUAD_L).map(voitLigne), ecart: ecartLigne(), leds: ledsRobot.map(l => l.slice()),
+                       // exercices.js : temps de simulation (s) et couleur vue par chaque capteur (L2, L1, R1, R2)
+                       t: horloge.t, couleurs: Object.keys(QUAD_L).map(c => { const [x, y] = avant(QUAD_F, QUAD_L[c]); return nomCouleur(couleurSolEn(x, y)); }) }),
         placer: (x, y, a) => { Object.assign(robot, { x, y, a: a * Math.PI / 180 }); Object.assign(relief, { z: hauteur(x, y), tombe: false }); },
         // Pour la vue 3D (vue3d.js) : sol dessine, relief et etat du robot, en cm (x vers la droite, y vers le bas, z vers le haut).
         vue3d: {
