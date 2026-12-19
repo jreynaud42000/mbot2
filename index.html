@@ -337,6 +337,57 @@
     #piste3d { width: 100%; aspect-ratio: 4 / 3; display: block; border-radius: 4px; cursor: grab; touch-action: none; background: #dfe3e8; }
     #piste[hidden], #piste3d[hidden] { display: none; }
     #btn-vue3d.actif { border-color: var(--accent); }
+    /* Extension « Scène » (scene.js, déc. 2026) : bascule « Piste / Scène » ; la scène prend la place de la piste et de
+       ses réglages, le CyberPi reste dessous. */
+    .bascule-vue { display: inline-flex; border: 1px solid var(--bordure-chrome); border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
+    .bascule-vue[hidden] { display: none; }
+    .bascule-vue button { min-height: 32px; min-width: 76px; padding: 0 14px; margin: 0; border: 0; background: var(--fond-saisie); color: var(--texte-saisie);
+      font: inherit; font-size: 13px; cursor: pointer; }
+    .bascule-vue button + button { border-left: 1px solid var(--bordure-chrome); }
+    .bascule-vue button[aria-pressed="true"] { background: #cf4400; color: #fff; font-weight: 600; }
+    .bascule-vue button:focus-visible { outline: 3px solid #ffb74d; outline-offset: -3px; }
+    :root[data-contrast="high"] .bascule-vue button[aria-pressed="true"] { background: var(--texte-saisie); color: var(--fond-saisie); }
+    #scene-cadre { display: none; outline: none; width: 100%; }
+    #simulator-container.mode-scene #scene-cadre { display: block; }
+    #simulator-container.mode-scene #bloc-piste > :not(#bascule-vue):not(#scene-cadre) { display: none !important; }
+    #scene-ecran { position: relative; border: 1px solid var(--bordure-chrome); border-radius: 6px; overflow: hidden; line-height: 0; }
+    #scene-cadre:focus-visible #scene-ecran { outline: 3px solid #ffb74d; outline-offset: 2px; }
+    #scene-svg { width: 100%; height: auto; display: block; user-select: none; touch-action: none; }
+    #scene-svg .scene-lutin { cursor: grab; }
+    #scene-svg.glisse, #scene-svg.glisse .scene-lutin { cursor: grabbing; }
+    #scene-svg .scene-lutin.miroir .scene-texte-lisible { transform: scale(-1, 1); transform-box: fill-box; transform-origin: center; }
+    #scene-bas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; line-height: 1.2; }
+    #scene-fiche { flex: 1 1 230px; min-width: 0; background: rgba(127,127,127,.12); border-radius: 8px; padding: 8px; font-size: 12px; }
+    .scene-ligne { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; margin-bottom: 7px; }
+    .scene-champ { background: rgba(0,0,0,.25); border: 1px solid var(--bordure-chrome); border-radius: 14px; padding: 2px 7px; min-width: 24px;
+      text-align: center; font-variant-numeric: tabular-nums; }
+    .scene-champ-nom { min-width: 64px; }
+    .scene-oeil { opacity: .5; }
+    .scene-oeil.actif { opacity: 1; background: #cf4400; border-color: #cf4400; color: #fff; }
+    #scene-liste { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--bordure-chrome); padding-top: 7px; }
+    #scene-lutins { display: contents; }
+    .scene-lutin-carte { width: 60px; height: 62px; border-radius: 8px; background: rgba(0,0,0,.2); border: 1px solid var(--bordure-chrome);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: inherit; cursor: pointer; padding: 2px; margin: 0; }
+    .scene-lutin-carte:hover { border-color: #888; }
+    .scene-lutin-carte.choisi { border: 2px solid #cf4400; }
+    .scene-plus { border-style: dashed; font-size: 22px; }
+    .scene-ajout { position: relative; }
+    #scene-menu-lutins { position: absolute; bottom: 66px; left: 0; z-index: 30; background: var(--fond-saisie); color: var(--texte-saisie);
+      border: 1px solid var(--bordure-chrome); border-radius: 8px; padding: 4px; min-width: 130px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+    #scene-menu-lutins[hidden] { display: none; }
+    #scene-menu-lutins button { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; color: inherit; padding: 5px 8px;
+      border-radius: 5px; cursor: pointer; font-size: 12px; text-align: left; margin: 0; }
+    #scene-menu-lutins button:hover { background: rgba(127,127,127,.18); }
+    #scene-menu-lutins p { margin: 6px 8px; font-size: 12px; }
+    #scene-fond-carte { flex: 0 0 96px; background: rgba(127,127,127,.12); border: 1px solid transparent; border-radius: 8px; padding: 8px 4px; margin: 0;
+      font-size: 12px; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+    #scene-fond-carte:hover { border-color: #888; }
+    #scene-fond-vignette { width: 64px; height: 48px; border-radius: 4px; border: 1px solid var(--bordure-chrome); }
+    #scene-fond-nom { font-size: 11px; opacity: .85; }
+    :root[data-theme="light"] .scene-champ, :root[data-theme="light"] .scene-lutin-carte { background: #fff; }
+    :root[data-contrast="high"] .scene-champ, :root[data-contrast="high"] .scene-lutin-carte { border-color: currentColor; }
+    .ligne-extension { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--ec-pan-bord); border-radius: 6px; cursor: pointer; }
+    .ligne-extension input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #cf4400; flex: 0 0 auto; }
     /* Editeur de piste en dalles (maquette A : palette sous la piste) */
     #editeur-piste { margin-top: 6px; }
     #editeur-piste[hidden], #btn-editer-piste[hidden] { display: none; }
@@ -559,6 +610,8 @@
         <button id="fichier-ouvrir">Ouvrir un programme (.py)…</button>
         <button id="fichier-enregistrer">Enregistrer le programme (.py)</button>
         <div class="menu-trait"></div>
+        <button id="fichier-extensions">Extensions…</button>
+        <div class="menu-trait"></div>
         <div class="menu-titre">Exemples</div>
         <button data-exemple="carre">Tracer un carré</button>
         <button data-exemple="obstacle">Éviter les obstacles</button>
@@ -619,7 +672,12 @@
 
       <div id="simulateur-redimensionneur" title="Glisser vers la gauche ou la droite pour élargir ou réduire la simulation (double-clic : largeur d’origine)"></div>
       <div id="simulator-container" class="panneau">
-        <div class="bloc-sim">
+        <div class="bloc-sim" id="bloc-piste">
+          <!-- Extension « Scène » (app.js) : visible seulement quand elle est cochée dans Fichier > Extensions -->
+          <div class="bascule-vue" id="bascule-vue" role="group" aria-label="Contenu du simulateur" hidden>
+            <button type="button" id="vue-piste" aria-pressed="true">Piste</button>
+            <button type="button" id="vue-scene" aria-pressed="false">Scène</button>
+          </div>
           <div class="ligne-outils">
             <label class="piste-select-libelle" for="choix-piste">Piste</label>
             <select id="choix-piste"></select>
@@ -631,6 +689,28 @@
           </div>
           <canvas id="piste" width="800" height="600" aria-label="Piste du simulateur, vue de dessus"></canvas>
           <canvas id="piste3d" hidden aria-label="Piste du simulateur en 3D"></canvas>
+          <!-- Scène à lutins (scene.js) : à la place de la piste quand « Scène » est choisi -->
+          <div id="scene-cadre" tabindex="0" aria-label="Scène : cliquez sur un lutin ; avec la scène sélectionnée, le clavier envoie les touches au programme">
+            <div id="scene-ecran"><svg id="scene-svg" viewBox="0 0 480 360" role="img" aria-label="Scène"></svg></div>
+            <div id="scene-bas">
+              <div id="scene-fiche">
+                <div class="scene-ligne"><span>Lutin</span><span class="scene-champ scene-champ-nom" id="scene-f-nom">TS-Bot</span>
+                  <span>x</span><span class="scene-champ" id="scene-f-x">0</span><span>y</span><span class="scene-champ" id="scene-f-y">0</span></div>
+                <div class="scene-ligne"><span>Montré</span><span class="scene-champ scene-oeil" id="scene-f-montre" title="Montré">◉</span><span class="scene-champ scene-oeil" id="scene-f-cache" title="Caché">◌</span>
+                  <span>Taille</span><span class="scene-champ" id="scene-f-taille">100</span><span>Direction</span><span class="scene-champ" id="scene-f-direction">90</span></div>
+                <div id="scene-liste">
+                  <div id="scene-lutins"></div>
+                  <div class="scene-ajout">
+                    <button type="button" id="scene-ajouter" class="scene-lutin-carte scene-plus" title="Ajouter un lutin sur la scène" aria-label="Ajouter un lutin">+</button>
+                    <div id="scene-menu-lutins" hidden></div>
+                  </div>
+                </div>
+              </div>
+              <button type="button" id="scene-fond-carte" title="Arrière-plan de départ : cliquer pour en changer (le programme le change avec « basculer sur l'arrière-plan »)">
+                <span>Scène</span><span id="scene-fond-vignette"></span><span id="scene-fond-nom">Prairie</span>
+              </button>
+            </div>
+          </div>
           <!-- Editeur de « Ma piste » (simulateur.js) : outils et palette des dalles sous la piste -->
           <div id="editeur-piste" hidden>
             <div class="barre-edition">
@@ -708,6 +788,20 @@
     </div>
   </div>
 
+  <!-- Fenetre des extensions (app.js) -->
+  <div class="voile" id="fenetre-extensions" role="dialog" aria-modal="true" aria-labelledby="ext-titre">
+    <div class="fenetre">
+      <header id="ext-titre">Extensions</header>
+      <div class="contenu">
+        <p>Une extension ajoute une catégorie de blocs. Le choix est retenu par le navigateur et enregistré avec le programme.</p>
+        <label class="ligne-extension" for="ext-scene"><input type="checkbox" id="ext-scene">
+          <span><b>Scène</b><br>Des lutins à animer sur une scène, comme dans Scratch : une catégorie « Scène » et une bascule « Piste / Scène » dans le simulateur.
+          Simulateur seulement : le CyberPi n'a pas de scène.</span></label>
+      </div>
+      <footer><button class="btn-principal" id="ext-fermer">Fermer</button></footer>
+    </div>
+  </div>
+
   <!-- Fenetre d'envoi au robot (televersement.js) -->
   <div class="voile" id="fenetre-envoi" role="dialog" aria-modal="true" aria-labelledby="envoi-titre">
     <div class="fenetre">
@@ -755,6 +849,8 @@
   <input type="file" id="fichier-entree" accept=".py,text/x-python,text/plain" hidden>
 
   <script src="blocs.js"></script>
+  <script src="scene.js"></script>
+  <script src="blocs_scene.js"></script>
   <script src="exemples_aide.js"></script>
   <script src="simulateur.js"></script>
   <script src="televersement.js"></script>

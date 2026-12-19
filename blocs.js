@@ -465,5 +465,5 @@
         return fonctions.join('') + chapeaux.join('');
     }
 
-    window.BLOCS_MBOT2 = { CHAPEAUX, genererPython, genererSimu, POSITIONS };
+    window.BLOCS_MBOT2 = { CHAPEAUX, genererPython, genererSimu, POSITIONS, SIMU: S };   // SIMU : blocs_scene.js
 })();

@@ -34,6 +34,8 @@ saisons, blocs de la couleur de la puce de leur catégorie, titres de groupe ave
 | `images/mbot2_dessus.png` | photo du mBot2 vu de dessus (fond transparent), dessinée par le simulateur à l'échelle des roues |
 | `exemples_aide.js` | un programme d'exemple par bloc, montré dans « Aide sur ce bloc » avec le bouton « Insérer l'exemple » |
 | `vue3d.js` | vue 3D de la piste et du robot (bouton « Vue 3D ») : relief de la piste Puzzle concours, bascule, ombres ; Three.js chargé au premier clic |
+| `scene.js` | extension « Scène » : scène de lutins 480 × 360 façon Scratch (dessins, clics, clavier, moteur des lutins), reprise de l'éditeur Maqueen |
+| `blocs_scene.js` | les 23 blocs de l'extension « Scène » (simulateur seulement ; `pass` dans le code Python du robot) |
 | `lib/three/` | Three.js 0.160.0 (`three.module.min.js`, licence MIT dans `lib/three/LICENSE`), embarqué pour fonctionner hors ligne |
 | `televersement.js` | envoi du programme dans le CyberPi par USB (protocole F3…F4 de mBlock) et console du robot |
 | `bandeau.js` | thème, contraste, saisons et décors, puces, recherche de blocs (repris de `easybloc_ts_mode_classe`) |
@@ -125,3 +127,16 @@ L'éditeur ne vérifie pas encore que les lignes de deux dalles voisines se racc
   (flèches, + et -).
 - **Sélecteur de piste lisible** : libellé « Piste », icône, texte 14 px, cadre orange, 44 px de haut.
 
+## Extension « Scène » (19/12/2026, reprise de l'éditeur Maqueen)
+
+Fichier > Extensions > « Scène » ajoute la catégorie « Scène » (après « Son ») et une bascule « Piste / Scène » en haut
+du simulateur ; la scène prend la place de la piste, le CyberPi reste dessous. Le choix est retenu par le navigateur
+(`mbot2_extensions`) et enregistré dans le fichier `.py` (champ `extensions` des blocs) ; un fichier qui contient des blocs
+« Scène » active l'extension à l'ouverture.
+
+- 6 lutins (TS-Bot et ses 22 costumes, Balle, Étoile, Fusée, Poisson, Papillon), 5 arrière-plans, bulles « dire / penser ».
+- Un tour de boucle qui change un lutin dure 1/30 s : « avancer de 4 pas » dans « répéter indéfiniment » fait environ
+  120 pas par seconde, comme Scratch. « glisser » et « dire … pendant » attendent sur l'horloge de simulation.
+- « quand le lutin est cliqué » et « quand la touche est pressée » lancent la simulation si elle est arrêtée ; le contact
+  (bord ou autre lutin) se déclenche une fois, au début du contact.
+- Sur le robot, ces blocs ne font rien : le CyberPi n'a pas de scène.

@@ -42,6 +42,7 @@
         'Écran': '#B6131D',
         'LED': '#9C1E7A',
         'Son': '#7B2E2E',
+        'Scène': '#2563EB',   // extension « Scène » (meme couleur que dans l'editeur Maqueen)
         'Variables': '#A10D6E',
         'Maths': '#6A244E',
         'Texte': '#6D4415',
@@ -170,6 +171,31 @@
         ],
     };
 
+    // Extension « Scène » (blocs_scene.js, scene.js) : categorie placee apres « Son » quand l'extension est cochee.
+    const CATEGORIE_SCENE = { kind: 'category', name: 'Scène', contents: [
+        titre('Mouvement', true),
+        bloc('scene_avancer', { N: nb(10) }), bloc('scene_tourner', { N: nb(15) }), bloc('scene_aller_vers'),
+        bloc('scene_aller_xy', { X: nb(0), Y: nb(0) }), bloc('scene_glisser', { S: nb(1), X: nb(0), Y: nb(0) }),
+        bloc('scene_orienter', { D: nb(90) }), bloc('scene_orienter_vers'),
+        bloc('scene_ajouter_xy', { N: nb(10) }), bloc('scene_mettre_xy', { N: nb(0) }), bloc('scene_rebondir'),
+        titre('Apparence'),
+        bloc('scene_dire_duree', { TEXTE: txt('Bonjour !'), S: nb(2) }), bloc('scene_dire', { TEXTE: txt('Bonjour !') }),
+        bloc('scene_costume'), bloc('scene_fond'),
+        bloc('scene_taille_ajouter', { N: nb(10) }), bloc('scene_taille_mettre', { N: nb(100) }), bloc('scene_montrer'),
+        titre('Événements de la scène'),
+        bloc('scene_quand_clic'), bloc('scene_quand_touche'), bloc('scene_quand_contact'),
+        titre('Capteurs de la scène'),
+        bloc('scene_touche_bool'), bloc('scene_touche_pressee'), bloc('scene_valeur'),
+    ] };
+    const boiteAOutils = (avecScene) => {
+        const contents = TOOLBOX.contents.slice();
+        if (avecScene) contents.splice(contents.findIndex(c => c.name === 'Son') + 1, 0, CATEGORIE_SCENE);
+        return appliquerPalette({ kind: TOOLBOX.kind, contents });
+    };
+    const CLE_EXTENSIONS = 'mbot2_extensions';
+    let sceneActive = false;
+    try { sceneActive = !!(JSON.parse(localStorage.getItem(CLE_EXTENSIONS)) || {}).scene; } catch (e) { sceneActive = false; }
+
     function appliquerPalette(toolbox) {
         const parType = {};
         // Categories generales d'abord : un bloc general montre aussi dans une categorie du robot (« distance < 15 » dans
@@ -238,7 +264,7 @@
 
     const ws = Blockly.inject('blocklyDiv', {
         media: 'lib/blockly/media/',
-        toolbox: appliquerPalette(TOOLBOX),
+        toolbox: boiteAOutils(sceneActive),
         theme: themeCourant(),
         zoom: { controls: true, wheel: true, pinch: true, startScale: 0.95, minScale: 0.3, maxScale: 3, scaleSpeed: 1.2 },
         move: { scrollbars: true, drag: true, wheel: false },
@@ -444,7 +470,8 @@
     function enregistrer() {
         majCode();
         // « Ma piste » (dalles) est enregistree avec le programme quand c'est la piste choisie
-        const etat = JSON.stringify({ nom: nomProgramme(), blocs: Blockly.serialization.workspaces.save(ws), piste: window.Simulateur.exporterPiste() });
+        const etat = JSON.stringify({ nom: nomProgramme(), blocs: Blockly.serialization.workspaces.save(ws), piste: window.Simulateur.exporterPiste(),
+            extensions: sceneActive ? ['scene'] : [] });
         const contenu = codePython + '\n' + MARQUE + enBase64(etat) + '\n';
         const lien = document.createElement('a');
         lien.href = URL.createObjectURL(new Blob([contenu], { type: 'text/x-python;charset=utf-8' }));
@@ -453,7 +480,10 @@
         setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
         window.consoleAjouterLigne('Programme enregistré : ' + lien.download + ' (dossier Téléchargements).', 'ok');
     }
-    function chargerEtat(etat) {
+    function chargerEtat(etat, auto) {
+        // Fichier enregistre avec l'extension « Scène » (ou qui contient ses blocs) : elle est activee. Sauvegarde
+        // automatique (auto) : le choix retenu par le navigateur s'applique tel quel.
+        if (!auto && ((Array.isArray(etat.extensions) && etat.extensions.includes('scene')) || JSON.stringify(etat.blocs || {}).includes('"scene_'))) activerScene(true);
         Blockly.Events.disable();
         try { ws.clear(); Blockly.serialization.workspaces.load(etat.blocs, ws); }
         finally { Blockly.Events.enable(); }
@@ -640,6 +670,44 @@
         }
         majLancer();
     });
+
+    // Extension « Scène » : Fichier > Extensions, bascule « Piste / Scène » du simulateur.
+    const CLE_VUE_SCENE = 'mbot2_vue_scene';
+    function montrerScene(oui) {
+        oui = oui && sceneActive;
+        $('simulator-container').classList.toggle('mode-scene', oui);
+        $('vue-piste').setAttribute('aria-pressed', String(!oui));
+        $('vue-scene').setAttribute('aria-pressed', String(oui));
+        if (oui && window.EB_scene) { window.EB_scene.majLutinsUtilises(window.sceneLutinsDuProgramme(ws)); }
+        try { localStorage.setItem(CLE_VUE_SCENE, oui ? '1' : ''); } catch (e) { /* rien */ }
+    }
+    function activerScene(oui) {
+        oui = !!oui;
+        $('ext-scene').checked = oui;
+        if (oui === sceneActive) return;
+        sceneActive = oui;
+        try { localStorage.setItem(CLE_EXTENSIONS, JSON.stringify({ scene: oui })); } catch (e) { /* navigation privee */ }
+        ws.updateToolbox(boiteAOutils(oui));
+        $('bascule-vue').hidden = !oui;
+        montrerScene(oui);   // la case cochee montre tout de suite la scene ; decochee, la piste revient
+    }
+    $('ext-scene').checked = sceneActive;
+    $('bascule-vue').hidden = !sceneActive;
+    try { montrerScene(sceneActive && localStorage.getItem(CLE_VUE_SCENE) === '1'); } catch (e) { montrerScene(false); }
+    $('vue-piste').addEventListener('click', () => montrerScene(false));
+    $('vue-scene').addEventListener('click', () => montrerScene(true));
+    const fermerExtensions = () => { $('fenetre-extensions').classList.remove('ouvert'); $('menu-fichier-btn').focus(); };
+    $('fichier-extensions').addEventListener('click', () => { $('fenetre-extensions').classList.add('ouvert'); $('ext-scene').focus(); });
+    $('ext-scene').addEventListener('change', e => activerScene(e.target.checked));
+    $('ext-fermer').addEventListener('click', fermerExtensions);
+    $('fenetre-extensions').addEventListener('keydown', e => { if (e.key === 'Escape') fermerExtensions(); });
+    $('fenetre-extensions').addEventListener('mousedown', e => { if (e.target === $('fenetre-extensions')) fermerExtensions(); });
+    // Clic sur un lutin (ou touche) simulation arretee : elle demarre si le programme attend cet evenement, comme dans Scratch.
+    window.mbot2EvenementSceneArrete = (ev) => {
+        if (!genererSimu(ws).includes('R.sur("scene", ' + JSON.stringify(ev) + ',')) return;
+        lancer.click();
+        if (window.Simulateur.enCours()) window.Simulateur.evenementScene(ev);
+    };
 
     // ==========================================
     // 9. AIDE
@@ -828,11 +896,12 @@
         if (e.type === Blockly.Events.BLOCK_MOVE || e.type === Blockly.Events.BLOCK_CREATE) griserOrphelins();
         majCode();
         sauverAuto();
+        if (window.EB_scene && sceneActive) window.EB_scene.majLutinsUtilises(window.sceneLutinsDuProgramme(ws));
     });
     let etatInitial = null;
     try { etatInitial = JSON.parse(localStorage.getItem(CLE_AUTO)); } catch (e) { etatInitial = null; }
     if (etatInitial && etatInitial.blocs) {
-        try { chargerEtat(etatInitial); } catch (e) { chargerExemple('vide'); }
+        try { chargerEtat(etatInitial, true); } catch (e) { chargerExemple('vide'); }
     } else chargerExemple('vide');
     majLancer();
     window.consoleAjouterLigne('Éditeur mBot2 prêt. Assemblez vos blocs sous « quand le programme démarre », puis lancez la simulation ou envoyez le programme au robot.', 'info');

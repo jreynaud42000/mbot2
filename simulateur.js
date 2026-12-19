@@ -721,9 +721,20 @@
             if (robot.but) { const fin = robot.but.fin; robot.but = null; fin(); }   // un nouvel ordre interrompt « avancer de … cm »
             robot.cibleG = Math.max(-RPM_MAX, Math.min(RPM_MAX, Number(g) || 0)); robot.cibleD = Math.max(-RPM_MAX, Math.min(RPM_MAX, Number(d) || 0)); };
 
+        // Scène à lutins (extension « Scène », scene.js) : un tour de boucle qui a changé un lutin dure une image (1/30 s,
+        // comme Scratch) ; sinon, « avancer de 10 pas » dans « répéter indéfiniment » traverserait la scène en un instant.
+        let imageScene = false;
+        const scene = window.EB_scene ? window.EB_scene.moteur({
+            dormir,
+            image: () => { imageScene = true; },
+            declencher: (cle) => api.declencher('scene', cle),
+            contacts: () => run.gestionnaires.filter(g => g.evenement === 'scene' && g.cle.startsWith('contact_')).map(g => g.cle),
+        }) : null;
+
         const R = {
             sur(evenement, cle, fn) { run.gestionnaires.push({ evenement, cle, fn }); },
-            pas: () => dormir(0),
+            pas: () => { if (imageScene) { imageScene = false; return dormir(1000 / 30); } return dormir(0); },
+            scene,
             attendre: (s) => dormir(Number(s) * 1000),
             vrai: (x) => Array.isArray(x) ? x.length > 0 : !!x,
             texte,
@@ -853,6 +864,7 @@
                 for (const fin of Array.from(run.attentes)) fin();
                 fixer(0, 0);
                 arreterSon();
+                if (scene) scene.arreter();
             },
         };
         return api;
@@ -864,6 +876,7 @@
         ecran.reinitialiser();
         ledsRobot.forEach((_, i) => { ledsRobot[i] = [0, 0, 0]; }); luminositeLed = 100; majLeds();
         volume = 50;
+        if (window.EB_scene) window.EB_scene.reinitialiser();   // lutins a leur place de depart, arriere-plan d'origine
         execution = creerExecution(code);
         window.simuEnCours = true;
         if (!execution.demarrer()) arreter();
@@ -1070,6 +1083,12 @@
             return true;
         },
         enCours: () => !!execution,
+        // Clic sur un lutin ou touche du clavier (scene.js). Simulation arretee : app.js la lance si le programme attend
+        // cet evenement (comme un clic sur un lutin dans Scratch).
+        evenementScene(ev) {
+            if (execution) { execution.declencher('scene', ev); return; }
+            if (typeof window.mbot2EvenementSceneArrete === 'function') window.mbot2EvenementSceneArrete(ev);
+        },
         // pour les tests (console du navigateur) : etat du robot et des capteurs
         etat: () => ({ x: robot.x, y: robot.y, angle: robot.a * 180 / Math.PI, rpmG: robot.rpmG, rpmD: robot.rpmD,
                        distance: mesureUltrasons(), ligne: Object.keys(QUAD_L).map(voitLigne), ecart: ecartLigne(), leds: ledsRobot.map(l => l.slice()) }),
