@@ -42,6 +42,7 @@
         'Écran': '#B6131D',
         'LED': '#9C1E7A',
         'Son': '#7B2E2E',
+        'IA': '#607610',      // intelligence artificielle (blocs_ia.js), vert olive comme dans l'editeur micro:bit
         'Scène': '#2563EB',   // extension « Scène » (meme couleur que dans l'editeur Maqueen)
         'Variables': '#A10D6E',
         'Maths': '#6A244E',
@@ -152,6 +153,14 @@
                 bloc('mb_son_note'), bloc('mb_son_frequence', { F: nb(440), T: nb(0.5) }), bloc('mb_son_jouer'),
                 titre('Réglages'),
                 bloc('mb_son_volume', { V: nb(50) }), bloc('mb_son_stop'),
+            ] },
+            { kind: 'category', name: 'IA', contents: [
+                titre('Images et sons', true),
+                bloc('ia_lorsque_reconnu'), bloc('ia_classe_est'), bloc('ia_derniere_classe'), bloc('ia_confiance'),
+                titre('QR codes'),
+                bloc('ia_qr_lorsque_lu'), bloc('ia_qr_visible'), bloc('ia_qr_texte'),
+                titre('Caméra et micro de l\'ordinateur'),
+                bloc('ia_camera'), bloc('ia_micro'),
             ] },
             { kind: 'category', name: 'Variables', custom: 'VARIABLE' },
             { kind: 'category', name: 'Maths', contents: [

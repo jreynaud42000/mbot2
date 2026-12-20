@@ -143,7 +143,12 @@
         ligneRobot += t;
         const lignes = ligneRobot.split(/\r?\n/);
         ligneRobot = lignes.pop();
-        for (const l of lignes) console_('[robot] ' + l, 'robot');
+        for (const l of lignes) {
+            // Blocs « allumer la caméra / le micro » (blocs_ia.js) : le programme demande a la fenetre IA de demarrer.
+            const ia = /^#IA\|(camera|micro)\|([01])\s*$/.exec(l);
+            if (ia) { commandeIA(ia[1], ia[2] === '1'); continue; }
+            console_('[robot] ' + l, 'robot');
+        }
     }
     function majVoyant() {
         const v = $('voyant-robot');
@@ -224,6 +229,27 @@
         }
         majVoyant();
     }
+
+    async function commandeIA(capteur, allumer) {
+        if (typeof window.iaCommandeProgramme !== 'function') return;
+        const erreur = await window.iaCommandeProgramme(capteur, allumer);
+        if (erreur) console_('— IA : ' + erreur + ' —', 'err');
+    }
+
+    // Resultats de la fenetre IA (ia.js) envoyes au programme qui tourne dans le CyberPi : une trame « exec » ajoute la
+    // ligne a builtins._ia_file, que lit le pilote genere par les blocs IA (blocs_ia.js). Pas d'attente de reponse ;
+    // une seule ecriture a la fois ; rien pendant un televersement. A ESSAYER SUR UN VRAI ROBOT (dec. 2026).
+    let fileIA = Promise.resolve();
+    const texteSur = t => "'" + String(t).replace(/[^\x20-\x7e]/g, '').replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+    window.carteConnectee = () => !!liaison && !occupe;
+    window.ecrireSerie = function (ligne) {
+        if (!liaison || occupe) return Promise.resolve(false);
+        const code = 'import builtins\n_ia_f = getattr(builtins, "_ia_file", None)\nif _ia_f is None:\n    _ia_f = []\n    builtins._ia_file = _ia_f\n' +
+            '_ia_f.append(' + texteSur(String(ligne).trim()) + ')\nif len(_ia_f) > 20:\n    _ia_f.pop(0)';
+        const l = liaison;
+        fileIA = fileIA.then(() => l.ecrire(trame(corpsExec(code)))).then(() => true, () => false);
+        return fileIA;
+    };
 
     $('btn-envoyer').addEventListener('click', () => {
         afficherEtat(''); barre.style.width = '0';

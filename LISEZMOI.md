@@ -38,6 +38,9 @@ saisons, blocs de la couleur de la puce de leur catégorie, titres de groupe ave
 | `blocs_scene.js` | les 23 blocs de l'extension « Scène » (simulateur seulement ; `pass` dans le code Python du robot) |
 | `exercices.js` | moteur des exercices pas à pas : liste, panneau « Mission », vérification des blocs, des questions et du comportement dans le simulateur |
 | `exercices_mbot2.js` | les 17 exercices (5e, 4e, 3e) : consignes, indices, règles, blocs de départ et solutions |
+| `blocs_ia.js` | blocs « IA » : code Python du robot (pilote qui lit les résultats envoyés par le PC), simulation, ouverture de la fenêtre IA |
+| `ia.js`, `ia-immediat.js`, `ia-son-immediat.js` | fenêtre IA, reprise de l'éditeur micro:bit : apprentissage immédiat (images, mains, bras, sons), QR codes, modèles Teachable Machine |
+| `lib/mediapipe`, `lib/zxing`, `lib/tm` | bibliothèques de l'IA (29 Mo), chargées seulement à la première utilisation |
 | `lib/three/` | Three.js 0.160.0 (`three.module.min.js`, licence MIT dans `lib/three/LICENSE`), embarqué pour fonctionner hors ligne |
 | `televersement.js` | envoi du programme dans le CyberPi par USB (protocole F3…F4 de mBlock) et console du robot |
 | `bandeau.js` | thème, contraste, saisons et décors, puces, recherche de blocs (repris de `easybloc_ts_mode_classe`) |
@@ -156,3 +159,17 @@ moins par indice ou mauvaise réponse, 1 avec la solution). Un exercice s'ouvre 
 - Progression par prénom (pas de nom de famille), dans le navigateur (`mbot2_exercices_v1`), exportable en `.json`.
 - Pour ajouter ou modifier un exercice : `exercices_mbot2.js` (format décrit en tête du fichier). Ne pas changer l'`id`
   d'un exercice déjà utilisé : la progression s'y rattache.
+
+## Intelligence artificielle (20/12/2026, reprise de l'éditeur micro:bit)
+
+Bouton « IA » du bandeau : même fenêtre que l'éditeur micro:bit (apprentissage immédiat d'images, de signes de la
+main, de positions des bras ou de sons ; lecture et création de QR codes ; modèles Teachable Machine en mode
+administrateur). La reconnaissance se fait dans le navigateur ; le programme ne reçoit que le résultat,
+`IA:<vision|son|qr>:<classe>:<confiance>`, renvoyé toutes les 500 ms et oublié après 1,5 s. Catégorie « IA » après Son.
+
+- Simulation : les résultats arrivent directement dans le programme simulé (`EB_ia`, `blocs_ia.js`).
+- Robot : avec la console connectée (« Écouter le robot ») et « Envoyer au robot » activé dans la fenêtre IA,
+  `televersement.js` envoie chaque résultat au CyberPi par une trame « exec » qui l'ajoute à `builtins._ia_file` ; le
+  pilote généré par les blocs IA la lit toutes les 50 ms. Les blocs « allumer la caméra / le micro » écrivent
+  `#IA|camera|1`, que la console reconnaît. **Chemin pas encore essayé sur un vrai mBot2** (Makeblock ne documente pas
+  la lecture de l'USB par un programme téléversé) : à tester, la simulation n'en dépend pas.

@@ -876,7 +876,8 @@
         ecran.reinitialiser();
         ledsRobot.forEach((_, i) => { ledsRobot[i] = [0, 0, 0]; }); luminositeLed = 100; majLeds();
         volume = 50;
-        if (window.EB_scene) window.EB_scene.reinitialiser();   // lutins a leur place de depart, arriere-plan d'origine
+        if (window.EB_scene) window.EB_scene.reinitialiser();
+        if (window.EB_ia) window.EB_ia.reinitialiser();   // blocs IA : aucun resultat d'une simulation precedente   // lutins a leur place de depart, arriere-plan d'origine
         execution = creerExecution(code);
         window.simuEnCours = true;
         if (!execution.demarrer()) arreter();
@@ -1085,6 +1086,8 @@
         enCours: () => !!execution,
         // Clic sur un lutin ou touche du clavier (scene.js). Simulation arretee : app.js la lance si le programme attend
         // cet evenement (comme un clic sur un lutin dans Scratch).
+        // Evenement venu de l'exterieur pendant la simulation (blocs IA : blocs_ia.js)
+        declencher(evenement, cle) { if (execution) execution.declencher(evenement, cle); },
         evenementScene(ev) {
             if (execution) { execution.declencher('scene', ev); return; }
             if (typeof window.mbot2EvenementSceneArrete === 'function') window.mbot2EvenementSceneArrete(ev);
