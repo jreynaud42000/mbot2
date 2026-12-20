@@ -199,10 +199,14 @@
     .tb-dropdown-menu button.choisi { font-weight: 700; color: var(--accent-fonce); }
     .tb-dropdown-menu button.choisi::after { content: '  ✓'; }
     #menu-aide-panneau { left: auto; right: 0; min-width: 240px; }
-    .menu-version { padding: 7px 14px 8px; border-top: 1px solid rgba(128,128,128,0.35); font-size: 11.5px; color: #666; cursor: default; }
+    .menu-version { padding: 7px 14px 8px; border-top: 1px solid rgba(128,128,128,0.35); font-size: 11.5px; color: #666; cursor: default; white-space: nowrap; }
     :root:not([data-theme="light"]) .menu-titre, :root:not([data-theme="light"]) .menu-version { color: #a8a8a8; }
     :root[data-theme="light"][data-contrast="high"] .menu-titre, :root[data-theme="light"][data-contrast="high"] .menu-version { color: #000; }
     :root:not([data-theme="light"])[data-contrast="high"] .menu-titre, :root:not([data-theme="light"])[data-contrast="high"] .menu-version { color: #fff; }
+    /* Version de Blockly apres celle du logiciel (20/12/2026, comme l'editeur Maqueen) : meme couleur si a jour ;
+       rouge et « (x.y.z disponible) » s'il existe une version plus recente. */
+    #version-blockly.a-mettre-a-jour { color: #c92a2a; font-weight: 600; }
+    :root:not([data-theme="light"]) #version-blockly.a-mettre-a-jour { color: #ff8787; }
     :root:not([data-theme="light"]) .tb-dropdown-menu { background: #2a2c31; color: #e6e6e6; }
     :root:not([data-theme="light"]) .tb-dropdown-menu button { color: #e6e6e6; }
     :root:not([data-theme="light"]) .tb-dropdown-menu button:hover { background: #3a3d43; }
@@ -944,7 +948,7 @@
           <button id="aide-visite">Visite guidée de l'éditeur</button>
           <button id="aide-envoi">Brancher et programmer le mBot2</button>
           <button id="aide-simulateur">Utiliser le simulateur</button>
-          <div class="menu-version">Éditeur mBot2 V1.0 — Technologie Services</div>
+          <div class="menu-version">Éditeur mBot2 V1.0 — Technologie Services<span id="version-blockly"></span></div>
         </div>
       </div>
     </div>
@@ -1319,6 +1323,47 @@
   <script src="app.js"></script>
   <script src="exercices_mbot2.js"></script>
   <script src="exercices.js"></script>
+  <!-- Version de Blockly dans le pied du menu Aide (20/12/2026, reprise de l'editeur Maqueen) : Blockly.VERSION
+       (bibliotheque embarquee dans lib/blockly) comparee a la derniere version publiee (registre npm, consulte au plus
+       une fois par jour, a la premiere ouverture du menu Aide ; resultat garde dans localStorage
+       « easybloc.blocklyDerniere »). Aucune donnee de l'eleve n'est envoyee. Plus recente publiee : rouge
+       + « (x.y.z disponible) » ; l'editeur mBot2 n'a pas de mode administrateur, le rouge est donc visible par tous.
+       Hors ligne : meme couleur, infobulle « non verifiee ». -->
+  <script>
+    (function () {
+      const el = document.getElementById('version-blockly');
+      if (!el || !window.Blockly || !Blockly.VERSION) return;
+      const CLE = 'easybloc.blocklyDerniere', UN_JOUR = 24 * 3600 * 1000;
+      const T = { dispo: '{v} disponible', info: 'Blockly : la bibliothèque des blocs utilisée par le logiciel.',
+                  ajour: 'À jour.', retard: 'Une version plus récente existe : {v}.', inconnu: 'Non vérifiée (pas de connexion).' };
+      const plusRecente = (a, b) => {          // vrai si a > b (numeros x.y.z)
+        const x = String(a).split('.').map(n => parseInt(n, 10) || 0), y = String(b).split('.').map(n => parseInt(n, 10) || 0);
+        for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+        return false;
+      };
+      const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch (e) { return null; } };
+      const afficher = () => {
+        const d = lire(), derniere = d && d.v;
+        const retard = !!derniere && plusRecente(derniere, Blockly.VERSION);
+        el.textContent = ' · Blockly ' + Blockly.VERSION + (retard ? ' (' + T.dispo.replace('{v}', derniere) + ')' : '');
+        el.classList.toggle('a-mettre-a-jour', retard);
+        el.title = T.info + ' ' + (!derniere ? T.inconnu : retard ? T.retard.replace('{v}', derniere) : T.ajour);
+      };
+      let demande = false;
+      const verifier = () => {
+        const d = lire();
+        if (demande || (d && Date.now() - d.t < UN_JOUR)) return;
+        demande = true;
+        fetch('https://registry.npmjs.org/blockly/latest', { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(j => { if (j && /^\d+\.\d+\.\d+$/.test(j.version)) { localStorage.setItem(CLE, JSON.stringify({ v: j.version, t: Date.now() })); afficher(); } })
+          .catch(() => {});
+      };
+      afficher();
+      const btn = document.getElementById('menu-aide-btn');
+      if (btn) btn.addEventListener('click', () => { afficher(); verifier(); });
+    })();
+  </script>
   <script type="module" src="ia.js"></script>
   <script type="module" src="ia-son-immediat.js"></script>
   <script type="module" src="ia-immediat.js"></script>
