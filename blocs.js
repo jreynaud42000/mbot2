@@ -9,6 +9,9 @@
 (function () {
     'use strict';
     const P = Blockly.Python;
+    // Champ couleur (field_colour) : sorti de Blockly en version 11, repris du plugin officiel @blockly/field-colour
+    // (lib/blockly/field-colour.js, meme fichier que l'editeur mBot1 ; passage a Blockly 13.5.1, dec. 2026).
+    if (window.registerFieldColour && !Blockly.registry.hasItem('field', 'field_colour')) window.registerFieldColour();
     P.INDENT = '    ';   // 4 espaces, comme le code produit par mBlock
 
     // ==========================================
@@ -176,8 +179,10 @@
     /** Corps d'un chapeau : les blocs accroches dessous, avec les variables globales du programme. */
     function corpsChapeau(b) {
         const suite = b.getNextBlock();
-        let corps = suite ? P.prefixLines(P.blockToCode(suite), I()) : '';
-        const noms = b.workspace.getAllVariables().map(x => P.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
+        // Blockly 13 : prefixLines('') renvoie l'indentation seule ; un corps vide (blocs desactives) doit donner « pass ».
+        const brut = suite ? P.blockToCode(suite) : '';
+        let corps = brut ? P.prefixLines(brut, I()) : '';
+        const noms = b.workspace.getVariableMap().getAllVariables().map(x => P.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
         const globales = noms.length ? I() + 'global ' + noms.join(', ') + '\n' : '';
         return globales + (corps || I() + 'pass\n');
     }
@@ -280,7 +285,7 @@
     // chaque tour de boucle cede la main (await R.pas()) pour que l'affichage et les autres evenements avancent.
     // Les variables vivent dans V (V["nom"]) et les fonctions dans FN : aucun nom d'eleve ne devient un identifiant JS.
     // Toutes les valeurs sont entre parentheses : l'ordre de priorite n'a jamais a etre calcule (ordre 0).
-    const S = new Blockly.Generator('SIMU');
+    const S = new Blockly.CodeGenerator('SIMU');
     S.INDENT = '  ';
     S.scrub_ = function (b, code, seul) {
         const suite = b.nextConnection && b.nextConnection.targetBlock();
@@ -288,7 +293,7 @@
     };
     const sv = (b, nom, defaut) => S.valueToCode(b, nom, 0) || (defaut === undefined ? '0' : defaut);
     const st = (b, nom) => S.statementToCode(b, nom);
-    const nomVar = (b, champ) => JSON.stringify(b.getField(champ || 'VAR').getVariable().name);
+    const nomVar = (b, champ) => JSON.stringify(b.getField(champ || 'VAR').getVariable().getName());
     const r = (code) => ['(' + code + ')', 0];
     let compteur = 0;
     const G = S.forBlock;
@@ -434,7 +439,7 @@
     // Fonctions : les parametres sont des variables (comme dans Blockly) sauvegardees puis restaurees a chaque appel.
     function definitionSimu(b, avecRetour) {
         const nom = JSON.stringify(b.getFieldValue('NAME'));
-        const params = (b.getVars ? b.getVars() : []).map(p => JSON.stringify(p));
+        const params = (b.arguments_ || []).map(p => JSON.stringify(p));
         const retour = avecRetour ? S.INDENT + S.INDENT + 'return ' + sv(b, 'RETURN', 'null') + ';\n' : '';
         return 'FN[' + nom + '] = async (...args) => {\n' +
             S.INDENT + 'const _avant = [' + params.join(', ') + '].map(p => V[p]);\n' +
@@ -445,7 +450,7 @@
     G['procedures_defnoreturn'] = b => definitionSimu(b, false);
     G['procedures_defreturn'] = b => definitionSimu(b, true);
     const appelSimu = b => {
-        const args = (b.getVars ? b.getVars() : []).map((_, i) => sv(b, 'ARG' + i, 'null'));
+        const args = (b.arguments_ || []).map((_, i) => sv(b, 'ARG' + i, 'null'));
         return 'await FN[' + JSON.stringify(b.getFieldValue('NAME')) + '](' + args.join(', ') + ')';
     };
     G['procedures_callnoreturn'] = b => appelSimu(b) + ';\n';

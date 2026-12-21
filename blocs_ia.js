@@ -150,8 +150,9 @@
     /** Corps d'un chapeau IA : les blocs accrochés dessous, avec les variables globales du programme. */
     function corps(b) {
         const suite = b.getNextBlock();
-        const code = suite ? P.prefixLines(P.blockToCode(suite), P.INDENT) : '';
-        const noms = b.workspace.getAllVariables().map(x => P.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
+        const brut = suite ? P.blockToCode(suite) : '';   // Blockly 13 : prefixLines('') renverrait l'indentation seule
+        const code = brut ? P.prefixLines(brut, P.INDENT) : '';
+        const noms = b.workspace.getVariableMap().getAllVariables().map(x => P.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
         return (noms.length ? P.INDENT + 'global ' + noms.join(', ') + '\n' : '') + (code || P.INDENT + 'pass\n');
     }
     function gestionnaire(b, base, cle) {

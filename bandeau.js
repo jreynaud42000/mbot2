@@ -169,7 +169,7 @@ majCoches();
 // La puce a EXACTEMENT la couleur des blocs de sa categorie (table PALETTE_CATEGORIES, un.js) ; une sous-categorie
 // prend la couleur de sa categorie principale.
 function colorerPuces() {
-    document.querySelectorAll('.blocklyToolboxCategory .blocklyTreeRow').forEach(ligne => {
+    document.querySelectorAll('.blocklyToolboxCategoryContainer .blocklyToolboxCategory').forEach(ligne => {
         const base = getComputedStyle(ligne).borderLeftColor;
         if (!base || ligne.dataset.puceBase === base) return;
         ligne.dataset.puceBase = base;
@@ -177,7 +177,7 @@ function colorerPuces() {
     });
 }
 colorerPuces();
-const boiteOutils = document.querySelector('.blocklyToolboxDiv');
+const boiteOutils = document.querySelector('.blocklyToolbox');
 if (boiteOutils) {
     // La boite a outils est reconstruite (panneau administrateur, changement de langue...) : on recolore.
     new MutationObserver(colorerPuces).observe(boiteOutils, { childList: true, subtree: true });
@@ -257,14 +257,14 @@ function blocsDynamiques() {
         let defs = [];
         try { defs = Blockly.utils.toolbox.convertFlyoutDefToJsonArray(generateur(ws)); } catch (erreur) { return; }
         const scratch = new Blockly.Workspace();
-        try { ws.getAllVariables().forEach(v => scratch.createVariable(v.name, v.type, v.getId())); } catch (erreur) { /* variables absentes : texte de repli */ }
+        try { ws.getVariableMap().getAllVariables().forEach(v => scratch.getVariableMap().createVariable(v.getName(), v.getType(), v.getId())); } catch (erreur) { /* variables absentes : texte de repli */ }
         for (const def of defs) {
             let texte = '';
             if (String(def.kind).toUpperCase() === 'BUTTON') {
                 texte = String(def.text || '').replace(/%\{BKY_(\w+)\}/g, (m, cle) => (Blockly.Msg && Blockly.Msg[cle]) || '');   // %{BKY_NEW_VARIABLE} -> « Creer une variable… »
             } else {
                 try {
-                    const b = Blockly.Xml.domToBlock(def.blockxml, scratch);
+                    const b = def.blockxml ? Blockly.Xml.domToBlock(def.blockxml, scratch) : Blockly.serialization.blocks.append(def, scratch, { recordUndo: false });
                     texte = b.toString(200, '?');
                     b.dispose(false);
                 } catch (erreur) { texte = ''; }
@@ -317,10 +317,15 @@ zoneRecherche.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill=
     'aria-label="Rechercher un bloc" title="Tapez au moins 2 lettres (« avancer », « LED », « distance »…) : les blocs correspondants s\'affichent">' +
     '<button type="button" id="recherche-blocs-effacer" title="Effacer la recherche" aria-label="Effacer la recherche">✕</button>';
 const champRecherche = zoneRecherche.querySelector('input');
+// Blockly 12+ (dec. 2026, passage a Blockly 13.5.1, comme l'editeur Maqueen) : son gestionnaire de focus prend la zone de
+// recherche, posee dans la colonne des categories, pour une partie de la colonne ; un clic dans le champ redonnait le
+// focus a la premiere categorie. Focus, clics et touches du champ ne remontent donc plus a Blockly.
+['focusin', 'focusout', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keyup', 'wheel'].forEach(type =>
+    zoneRecherche.addEventListener(type, e => e.stopPropagation()));
 const boutonEffacer = zoneRecherche.querySelector('button');
 
 function installerRecherche() {
-    const boite = document.querySelector('.blocklyToolboxDiv');
+    const boite = document.querySelector('.blocklyToolbox');
     if (!boite || zoneRecherche.parentElement === boite) return;
     boite.insertBefore(zoneRecherche, boite.firstChild);
     // La zone elargit la colonne apres l'injection : Blockly doit recalculer sa largeur.
@@ -366,7 +371,7 @@ champRecherche.addEventListener('keydown', e => {
 boutonEffacer.addEventListener('click', () => { effacerRecherche(); champRecherche.focus(); });
 // Choisir une categorie vide la recherche (le tiroir montre alors cette categorie).
 document.addEventListener('click', e => {
-    if (e.target.closest && e.target.closest('.blocklyToolboxCategory')) {
+    if (e.target.closest && e.target.closest('.blocklyToolboxCategoryContainer')) {
         if (champRecherche.value) { champRecherche.value = ''; zoneRecherche.classList.remove('remplie'); }
         rechercheEnCours = false; categorieAvantRecherche = null;
         const toolbox = window.workspace && window.workspace.getToolbox && window.workspace.getToolbox();
@@ -377,7 +382,7 @@ document.addEventListener('click', e => {
 
 installerRecherche();
 {
-    const boite = document.querySelector('.blocklyToolboxDiv');
+    const boite = document.querySelector('.blocklyToolbox');
     // La boite a outils est reconstruite (panneau administrateur) : la zone de recherche doit rester en tete.
     if (boite) new MutationObserver(installerRecherche).observe(boite, { childList: true });
 }

@@ -8,7 +8,7 @@ saisons, blocs de la couleur de la puce de leur catégorie, titres de groupe ave
 
 - Double-cliquer sur `lancer_projet.bat` (ou `python app.py`) : l'éditeur s'ouvre sur http://localhost:8020.
 - Pour envoyer un programme au robot : **Chrome ou Edge** (Web Serial). Fermer mBlock et mLink avant.
-- Aucune dépendance Python (bibliothèque standard) ; Blockly 10.4.3 est embarqué dans `lib/blockly` (aucun CDN).
+- Aucune dépendance Python (bibliothèque standard) ; Blockly 13.5.1 est embarqué dans `lib/blockly` (aucun CDN), avec le champ couleur officiel `@blockly/field-colour`.
 
 ## Exécutable Windows (sans Python)
 
@@ -38,6 +38,7 @@ saisons, blocs de la couleur de la puce de leur catégorie, titres de groupe ave
 | `blocs_scene.js` | les 23 blocs de l'extension « Scène » (simulateur seulement ; `pass` dans le code Python du robot) |
 | `exercices.js` | moteur des exercices pas à pas : liste, panneau « Mission », vérification des blocs, des questions et du comportement dans le simulateur |
 | `exercices_mbot2.js` | les 17 exercices (5e, 4e, 3e) : consignes, indices, règles, blocs de départ et solutions |
+| `blockly_fr.js` | messages de Blockly 13 que `msg/fr.js` laisse en anglais (aide au clavier, lecteurs d'écran, sélecteur de couleur) |
 | `blocs_ia.js` | blocs « IA » : code Python du robot (pilote qui lit les résultats envoyés par le PC), simulation, ouverture de la fenêtre IA |
 | `ia.js`, `ia-immediat.js`, `ia-son-immediat.js` | fenêtre IA, reprise de l'éditeur micro:bit : apprentissage immédiat (images, mains, bras, sons), QR codes, modèles Teachable Machine |
 | `lib/mediapipe`, `lib/zxing`, `lib/tm` | bibliothèques de l'IA (29 Mo), chargées seulement à la première utilisation |
@@ -173,3 +174,15 @@ administrateur). La reconnaissance se fait dans le navigateur ; le programme ne 
   pilote généré par les blocs IA la lit toutes les 50 ms. Les blocs « allumer la caméra / le micro » écrivent
   `#IA|camera|1`, que la console reconnaît. **Chemin pas encore essayé sur un vrai mBot2** (Makeblock ne documente pas
   la lecture de l'USB par un programme téléversé) : à tester, la simulation n'en dépend pas.
+
+## Passage à Blockly 13.5.1 (21/12/2026, comme les éditeurs Maqueen et mBot1)
+
+- `lib/blockly` : Blockly 10.4.3 remplacé par 13.5.1, copié de l'éditeur Maqueen. Le champ couleur, sorti de Blockly
+  en version 11, vient du module officiel `@blockly/field-colour` (`lib/blockly/field-colour.js`, copié de l'éditeur
+  mBot1). Rendu « geras » conservé.
+- Code adapté : blocs détachés grisés par `setDisabledReason` (raison « orphelin » ; un ancien fichier qui notait un
+  bloc détaché « enabled: false » est converti à l'ouverture), table des variables (`getVariableMap()`), paramètres des
+  fonctions (`arguments_`), générateur `Blockly.CodeGenerator`, classes CSS de la colonne des catégories renommées,
+  zone « Rechercher un bloc » protégée du gestionnaire de focus, événement dont tous les blocs sont désactivés : `pass`.
+- Vérifié : code Python et code du simulateur identiques à Blockly 10.4.3 pour les 85 blocs de la boîte à outils, les
+  5 exemples et les blocs de départ et solutions des 17 exercices.

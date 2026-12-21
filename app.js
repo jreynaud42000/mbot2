@@ -272,7 +272,7 @@
     Blockly.Flyout.prototype.getFlyoutScale = function () { return 1; };
 
     const ws = Blockly.inject('blocklyDiv', {
-        media: 'lib/blockly/media/',
+        media: 'lib/blockly/media/', renderer: 'geras',   // rendu de Blockly 10 conserve (Blockly 13 : « thrasos » par defaut)
         toolbox: boiteAOutils(sceneActive),
         theme: themeCourant(),
         zoom: { controls: true, wheel: true, pinch: true, startScale: 0.95, minScale: 0.3, maxScale: 3, scaleSpeed: 1.2 },
@@ -399,8 +399,10 @@
         document.addEventListener('pointerdown', e => {
             if (!volet.isVisible() || !boite.getSelectedItem()) return;
             const t = e.target;
-            if (t.closest && (t.closest('.blocklyToolboxDiv') || t.closest('.blocklyFlyout') || t.closest('#blocklyDiv')
-                || t.closest('.blocklyWidgetDiv') || t.closest('.blocklyDropDownDiv') || t.closest('#tuto-bulle'))) return;
+            if (t.closest && (t.closest('.blocklyToolbox') || t.closest('.blocklyFlyout') || t.closest('#blocklyDiv')
+                || t.closest('.blocklyWidgetDiv') || t.closest('.blocklyDropDownDiv') || t.closest('#tuto-bulle')
+                // Fenetre de Blockly 13 « Nom de la nouvelle variable » : la valider laisse la categorie ouverte.
+                || t.closest('.blocklyDialog'))) return;
             boite.clearSelection();
         }, true);
     })();
@@ -425,16 +427,14 @@
 
     // Un bloc pose hors d'un evenement ne s'execute jamais : il est grise (meme regle que les editeurs micro:bit).
     const estRacine = b => CHAPEAUX.includes(b.type) || b.type.startsWith('procedures_def');
-    // Seul le bloc du haut d'une pile orpheline est grise (ses enfants le sont par heritage) ; un bloc grise
-    // automatiquement (__griseAuto) redevient actif des qu'il est accroche sous un evenement ou une fonction.
+    // Seul le bloc du haut d'une pile orpheline est grise (ses enfants le sont par heritage) ; il redevient actif des
+    // qu'il est accroche sous un evenement ou une fonction. Blockly 11+ (dec. 2026, passage a Blockly 13.5.1) :
+    // setEnabled() a disparu ; notre raison (« orphelin ») s'ajoute a celle du menu « Désactiver le bloc » sans l'effacer.
+    const RAISON_ORPHELIN = 'orphelin';
     function griserOrphelins() {
         for (const b of ws.getAllBlocks(false)) {
-            const haut = b.getRootBlock();
-            if (b === haut && !estRacine(b)) {
-                if (b.isEnabled()) { b.setEnabled(false); b.__griseAuto = true; }
-            } else if (b.__griseAuto) {
-                b.setEnabled(true); b.__griseAuto = false;
-            }
+            const orphelin = b === b.getRootBlock() && !estRacine(b);
+            if (orphelin !== b.hasDisabledReason(RAISON_ORPHELIN)) b.setDisabledReason(orphelin, RAISON_ORPHELIN);
         }
     }
 
@@ -496,7 +496,13 @@
         Blockly.Events.disable();
         try { ws.clear(); Blockly.serialization.workspaces.load(etat.blocs, ws); }
         finally { Blockly.Events.enable(); }
-        for (const b of ws.getAllBlocks(false)) if (!b.isEnabled()) b.__griseAuto = true;   // grises par l'editeur avant l'enregistrement
+        // Fichiers enregistres avec Blockly 10 : un bloc grise y est note « enabled: false », que Blockly 13 lit comme
+        // « désactivé à la main ». Pour un bloc du haut d'une pile orpheline, c'etait le grisage automatique : on le
+        // rend a la raison « orphelin », qui disparait des que le bloc est accroche.
+        const MANUEL = Blockly.constants && Blockly.constants.MANUALLY_DISABLED || 'MANUALLY_DISABLED';
+        for (const b of ws.getAllBlocks(false)) {
+            if (b === b.getRootBlock() && !estRacine(b) && b.hasDisabledReason(MANUEL)) b.setDisabledReason(false, MANUEL);
+        }
         if (etat.nom) $('nom-fichier').value = etat.nom;
         if (etat.piste) window.Simulateur.importerPiste(etat.piste);
         griserOrphelins(); majCode(); sauverAuto();
@@ -764,7 +770,7 @@
         try {
             if (!espaceExemple) {
                 espaceExemple = Blockly.inject(conteneur, {
-                    media: 'lib/blockly/media/', theme: themeCourant(),
+                    media: 'lib/blockly/media/', renderer: 'geras', theme: themeCourant(),
                     readOnly: true, sounds: false, trashcan: false,
                     zoom: { controls: false, wheel: false, pinch: false, startScale: 1 },
                     move: { scrollbars: true, drag: true, wheel: false },
